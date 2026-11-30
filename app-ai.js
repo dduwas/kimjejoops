@@ -11,8 +11,8 @@ const AI_FMT = [
   { k:'rank', label:'TOP5·랭킹', desc:'N가지·순위 호명. 순서를 섞어 호명해 끝까지 보게. 예: 번아웃 신호 5가지, 자기 전 별로인 영양제 TOP5', re:/TOP|top|가지|랭킹|순위|베스트/ },
   { k:'eval', label:'생활 평가형', desc:'생활 습관·자세를 하나씩 점수/평가. 예: 잠자는 포지션 평가', re:/평가|점수/ }
 ];
-/* v74 외국어 라인 — 영어 대본. PD 확정 현지화 규칙(직역 금지·구어체·발화 길이 85~100%·번역표)을 추가 지시로 붙인다. */
-const EN_NOTE = "[영어판으로 쓴다 — 외국어 라인]\n- 결과물은 미국 영어로 쓴다. rows 의 line(대사·자막)은 영어로, scene(장면 설명)은 한국어로 둔다.\n- 직역하지 않는다. 미국 소비자가 실제로 쓰는 구어체로 다시 쓴다(예: 속건조 → dehydrated skin).\n- 핵심 주장, 김제조 캐릭터(약사이자 제조사 대표), 입증 가능한 사실은 그대로 유지한다.\n- 현지에서 안 통하는 농담·약어·비유는 바꾼다. 한국 브랜드(다이소·올리브영 등)는 짧은 설명을 붙이거나 현지 대응물로 바꾼다.\n- 발화 길이는 한국어 기준 분량의 85~100%로 맞춘다(영상 길이를 못 바꾸기 때문).\n- 미국 FDA·FTC 건강 표시 규제는 확인 전 통과를 단정하지 않는다. 걸릴 만한 문장은 [확인 필요]로 표시하고 대체 문장을 제안한다.\n- 마지막 줄 자막은 한국어 대신 영어로: [자막] Supplement truths — follow Kim Jejo!\n- notes 맨 끝에 「번역표」를 붙인다. 한 줄에 '한국어 | English' 로, 화면 자막까지 포함한다.";
+/* v74 미국 라인 — 영어 대본. PD 확정 현지화 규칙(직역 금지·구어체·발화 길이 85~100%·번역표)을 추가 지시로 붙인다. */
+const EN_NOTE = "[영어판으로 쓴다 — 미국 라인]\n- 결과물은 미국 영어로 쓴다. rows 의 line(대사·자막)은 영어로, scene(장면 설명)은 한국어로 둔다.\n- 직역하지 않는다. 미국 소비자가 실제로 쓰는 구어체로 다시 쓴다(예: 속건조 → dehydrated skin).\n- 핵심 주장, 김제조 캐릭터(약사이자 제조사 대표), 입증 가능한 사실은 그대로 유지한다.\n- 현지에서 안 통하는 농담·약어·비유는 바꾼다. 한국 브랜드(다이소·올리브영 등)는 짧은 설명을 붙이거나 현지 대응물로 바꾼다.\n- 발화 길이는 한국어 기준 분량의 85~100%로 맞춘다(영상 길이를 못 바꾸기 때문).\n- 미국 FDA·FTC 건강 표시 규제는 확인 전 통과를 단정하지 않는다. 걸릴 만한 문장은 [확인 필요]로 표시하고 대체 문장을 제안한다.\n- 마지막 줄 자막은 한국어 대신 영어로: [자막] Supplement truths — follow Kim Jejo!\n- notes 맨 끝에 「번역표」를 붙인다. 한 줄에 '한국어 | English' 로, 화면 자막까지 포함한다.";
 /* 11-23 대표 결정 「🔁 거의 그대로 따라 쓰기」 — 항목·순위·숫자는 고정, 말과 예시만 바꾼다 (v90의 '항목 1~2개 교체·순서 바꾸기'는 폐기) */
 const SAME_NOTE = "[거의 그대로 따라 쓰기 — 말과 예시만 바꾼 변주판]\n"
   + "- 목표는 레퍼런스와 거의 같은 영상이다. 구성·장면 순서·호흡·길이·훅의 종류를 그대로 가져온다. 새로 기획하지 않는다.\n"
@@ -28,7 +28,7 @@ async function aiScript(card){
   if (!card) return;
   const withScript = cards.filter(c => c.script && c.id !== card.id).sort((a, b) => (b.views || 0) - (a.views || 0));
   let fmtK = '';
-  let enMode = (card.team_tag === '외');
+  let enMode = (card.team_tag === '미');
   const bg = document.createElement('div'); bg.className = 'aiw-bg';
   bg.innerHTML = `<div class="aiw"><h3>🤖 AI 대본 쓰기 — ${esc(card.title)}</h3>
     <div class="sub">① 무엇을 말할지(내용) ② 어떤 틀로 말할지(형식)를 정하면 김제조 말투로 초안을 씁니다. 결과를 보고 <b>카드 대본에 넣기</b>를 눌러야 저장됩니다.<br><b>🔁 거의 그대로 따라 쓰기</b>는 레퍼런스를 <b>구성·순서까지 그대로</b> 따라가고 <b>항목·순서·숫자는 그대로</b> 둡니다. <b>말과 예시만</b> 바꿔 변주판을 만듭니다(형식 선택은 무시). 메모 끝에 <b>바꾼 곳</b>이 정리됩니다.</div>
@@ -47,7 +47,7 @@ async function aiScript(card){
     </div>
     <label>언어</label>
     <div class="aiw-fmts"><button type="button" class="chip ${enMode ? '' : 'on'}" data-awen="0">🇰🇷 한국어</button><button type="button" class="chip ${enMode ? 'on' : ''}" data-awen="1">🌐 영어 대본</button>
-      <span class="aiw-hint">영어로 하면 직역 대신 현지 구어체로 다시 쓰고, 메모 끝에 번역표가 붙습니다 (외국어 라인 카드는 자동으로 켜집니다)</span></div>
+      <span class="aiw-hint">영어로 하면 직역 대신 현지 구어체로 다시 쓰고, 메모 끝에 번역표가 붙습니다 (미국 라인 카드는 자동으로 켜집니다)</span></div>
     <label>추가 지시 (선택)</label><input id="aw-note" placeholder="예: 40초 이내, 네/아니요 형식, TTS 질문 + 약사 답">
     <div class="row"><button class="btn sm" id="aw-go">✍️ 초안 쓰기</button><button class="btn sm" id="aw-same" style="background:#6B3FA0;border-color:#6B3FA0" title="레퍼런스를 구성·순서까지 거의 그대로 따라갑니다. 항목·순서·숫자는 그대로, 말과 예시만 바꿉니다. 위의 형식 선택은 쓰지 않습니다">🔁 거의 그대로 따라 쓰기</button><button class="chip" id="aw-x">닫기</button><span id="aw-st" class="u-sm2"></span></div>
     <div id="aw-out"></div></div>`;
@@ -116,7 +116,7 @@ async function aiScript(card){
 async function aiScriptBulk(list){
   if (!list || !list.length) return uiAlert('카드를 먼저 골라 주세요.');
   let fmtK = '';
-  let enMode = list.every(c => c.team_tag === '외');
+  let enMode = list.every(c => c.team_tag === '미');
   const bg = document.createElement('div'); bg.className = 'aiw-bg';
   bg.innerHTML = `<div class="aiw"><h3>🤖 AI 대본 일괄 작성 — ${list.length}개</h3>
     <div class="sub">고른 카드를 <b>대기열</b>에 넣습니다. AI 컴퓨터가 <b>1분에 한 건씩</b> 써서 카드 대본에 바로 채웁니다.
@@ -127,7 +127,7 @@ async function aiScriptBulk(list){
     <div class="aiw-hint" id="bw-fmtdesc" style="margin:6px 0 0"></div>
     <label>언어</label>
     <div class="aiw-fmts"><button type="button" class="chip ${enMode ? '' : 'on'}" data-bwen="0">🇰🇷 한국어</button><button type="button" class="chip ${enMode ? 'on' : ''}" data-bwen="1">🌐 영어 대본</button>
-      <span class="aiw-hint">외국어 라인 카드만 고르면 자동으로 켜집니다</span></div>
+      <span class="aiw-hint">미국 라인 카드만 고르면 자동으로 켜집니다</span></div>
     <label>추가 지시 (선택) <span class="aiw-hint">고른 카드 전부에 같이 적용됩니다</span></label>
     <input id="bw-note" placeholder="예: 40초 이내, 첫 2초에 결론 먼저">
     <label style="display:flex;gap:6px;align-items:center;margin-top:12px;font-weight:600"><input type="checkbox" id="bw-over"> 이미 대본이 있는 카드도 다시 쓰기
