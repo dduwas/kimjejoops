@@ -289,7 +289,7 @@ const cdDate = s => { if (!s) return ''; const d = new Date(s); return (d.getMon
 function cdCard(c){
   const t = c.title || (c.caption || '').split('\n').find(x => x.trim()) || '미리보기 준비 중 (최대 20분)';
   const acts = c.status === 'new'
-    ? `<div class="cd-mv"><span>생산 라인으로</span><button class="chip sm" data-cdmv="웰">웰니스박스</button><button class="chip sm" data-cdmv="솔">솔루션즈</button><button class="chip sm" data-cdmv="기타">롱폼/퀵릴스/캐러셀</button><button class="chip sm" data-cdmv="외">외국어</button></div>
+    ? `<div class="cd-mv"><span>생산 라인으로</span><button class="chip sm" data-cdmv="웰">웰니스박스</button><button class="chip sm" data-cdmv="솔">솔루션즈</button><button class="chip sm" data-cdmv="기타">롱폼/퀵릴스/캐러셀</button><button class="chip sm" data-cdmv="중">중국</button><button class="chip sm" data-cdmv="미">미국</button></div>
        <div class="cd-act"><button class="chip sm" data-cdmass>🏭 대본 양산</button><button class="chip sm" data-cddrop>드랍</button><button class="chip sm cd-del" data-cddel>삭제</button></div>`
     : c.status === 'moved' ? `<div class="cd-done">✅ 생산 라인(${esc(TEAM_LABEL[c.team_tag] || c.team_tag || '')})으로 넘김 · ${cdDate(c.decided_at)}</div>`
     : `<div class="cd-act"><button class="chip sm" data-cdback>되살리기</button><button class="chip sm cd-del" data-cddel>삭제</button></div>`;
@@ -423,7 +423,7 @@ function anCard(p, tg){
       ${p.kj_angle ? `<div class="an-angle">💡 ${esc(p.kj_angle)}</div>` : ''}
       <div class="an-act">${p.status === 'mass' ? '<span class="an-st">🏭 양산 중</span>' : p.status === 'line' ? '<span class="an-st">✅ 생산 라인</span>' : `<label class="an-chk"><input type="checkbox" data-ansel ${sel ? 'checked' : ''}> 선택</label>
         <button class="chip sm" data-anmass>🏭 양산</button><button class="chip sm" data-anstar>${p.status === 'starred' ? '★' : '☆'}</button>
-        <button class="chip sm" data-anline="웰" title="웰니스박스 라인 아이디어로">→웰니스</button><button class="chip sm" data-anline="솔" title="솔루션즈 라인 아이디어로">→솔루션즈</button><button class="chip sm" data-anline="기타" title="롱폼/퀵릴스/캐러셀 라인 아이디어로">→롱폼</button><button class="chip sm" data-anline="외" title="외국어 라인 아이디어로">→외국어</button><button class="chip sm cd-del" data-androp>드랍</button><button class="chip sm cd-del" data-anacc="${esc(p.handle)}" title="이 계정을 분석 대상에서 지웁니다 (그 계정 영상 전부)">@계정 삭제</button>`}</div></div></div>`;
+        <button class="chip sm" data-anline="웰" title="웰니스박스 라인 아이디어로">→웰니스</button><button class="chip sm" data-anline="솔" title="솔루션즈 라인 아이디어로">→솔루션즈</button><button class="chip sm" data-anline="기타" title="롱폼/퀵릴스/캐러셀 라인 아이디어로">→롱폼</button><button class="chip sm" data-anline="중" title="중국 라인 아이디어로">→중국</button><button class="chip sm" data-anline="미" title="미국 라인 아이디어로">→미국</button><button class="chip sm cd-del" data-androp>드랍</button><button class="chip sm cd-del" data-anacc="${esc(p.handle)}" title="이 계정을 분석 대상에서 지웁니다 (그 계정 영상 전부)">@계정 삭제</button>`}</div></div></div>`;
 }
 async function renderOpsAnal(body){
   if (!anData) { body.innerHTML = '<p class="lede">불러오는 중…</p>'; await loadAnal(); }
@@ -700,7 +700,7 @@ async function kjMassModal(items, after){
     <div class="ms-items">${items.map(i => `<span>${esc(i.label || i.url || '')}</span>`).join('')}</div>
     <label>형식</label><select id="ms-fmt"><option value="">레퍼런스 구조 그대로 (형식 자유)</option>${grps.map(g => `<optgroup label="${esc(g)}">${fm.filter(f => f.grp === g).map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</optgroup>`).join('')}</select>
     <label>레퍼런스마다 초안 수</label><select id="ms-n"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
-    <label>담당팀 (말투 예시를 이 팀 대본에서 가져옴)</label><select id="ms-team"><option value="솔">솔루션즈</option><option value="웰">웰니스박스</option><option value="기타">롱폼/퀵릴스/캐러셀</option><option value="외">외국어</option></select>
+    <label>담당팀 (말투 예시를 이 팀 대본에서 가져옴)</label><select id="ms-team"><option value="솔">솔루션즈</option><option value="웰">웰니스박스</option><option value="기타">롱폼/퀵릴스/캐러셀</option><option value="중">중국</option><option value="미">미국</option></select>
     <label>추가 지시 (선택)</label><input id="ms-note" placeholder="예: 40초 이내, 숫자 근거 1개 이상, 마지막에 댓글 유도 질문">
     <div class="row"><button class="btn sm" id="ms-go">🏭 양산 시작</button><button class="chip" id="ms-x">닫기</button><span id="ms-st" class="u-sm2"></span></div></div>`;
   document.body.appendChild(bg);
@@ -733,7 +733,7 @@ async function renderOpsMass(body){
       ${(j.drafts || []).length ? `<div class="ms-drafts">${j.drafts.map((d, i) => `<details ${i === 0 && j.status === 'done' ? 'open' : ''} class="${j.chosen === i ? 'chosen' : ''}"><summary><b>초안 ${i + 1}</b> ${esc(d.title || '')}${d.hook ? ` — <i>${esc(d.hook)}</i>` : ''}${j.chosen === i ? ' ✅' : ''}</summary>
         <table><tr><th style="width:40%">장면</th><th>대사/자막</th></tr>${(d.rows || []).map(r => `<tr><td>${esc(r.scene)}</td><td>${esc(r.line)}</td></tr>`).join('')}</table>
         ${d.notes ? `<div class="an-note">메모: ${esc(d.notes)}</div>` : ''}
-        ${j.status === 'done' ? `<div class="row"><span class="an-note">생산 라인(대본 단계)으로:</span><button class="chip sm" data-msline="${i}" data-team="웰">웰니스박스</button><button class="chip sm" data-msline="${i}" data-team="솔">솔루션즈</button><button class="chip sm" data-msline="${i}" data-team="기타">롱폼/퀵릴스/캐러셀</button><button class="chip sm" data-msline="${i}" data-team="외">외국어</button></div>` : ''}</details>`).join('')}</div>` : ''}
+        ${j.status === 'done' ? `<div class="row"><span class="an-note">생산 라인(대본 단계)으로:</span><button class="chip sm" data-msline="${i}" data-team="웰">웰니스박스</button><button class="chip sm" data-msline="${i}" data-team="솔">솔루션즈</button><button class="chip sm" data-msline="${i}" data-team="기타">롱폼/퀵릴스/캐러셀</button><button class="chip sm" data-msline="${i}" data-team="중">중국</button><button class="chip sm" data-msline="${i}" data-team="미">미국</button></div>` : ''}</details>`).join('')}</div>` : ''}
     </div>`).join('') || '<p class="lede">아직 양산한 대본이 없습니다.</p>'}</div>`;
   const J = el => (jobs || []).find(j => j.id === el.closest('[data-msid]').dataset.msid);
   body.querySelectorAll('[data-msline]').forEach(b => b.onclick = async () => { b.disabled = true; const r = await kjFn({ action: 'mass_line', id: J(b).id, idx: +b.dataset.msline, team: b.dataset.team });
@@ -897,7 +897,7 @@ async function renderAnWeek(ab, body, T){
       ${kjReferenceMarkup(p.permalink, '@' + p.handle, p.thumb, p.video)}
       <div class="an-b"><div class="an-acc">@${esc(p.handle)}${p.followers ? ' · ' + opsN(p.followers) : ''}${p.posted_at ? ' · ' + md(p.posted_at) : ''}${p.market ? ' · ' + esc(p.market) : ''}</div>
         <div class="an-cap">${esc((p.caption || '').slice(0, 110))}</div>
-        <div class="an-act">${st === 'line' ? '<span class="an-st">✅ 생산 라인</span>' : st === 'mass' ? '<span class="an-st">🏭 양산 중</span>' : st === 'dropped' ? '<span class="an-st">드랍함</span>' : `<button class="chip sm" data-wkline="솔">→솔루션즈</button><button class="chip sm" data-wkline="웰">→웰니스</button><button class="chip sm" data-wkline="기타">→롱폼</button><button class="chip sm cd-del" data-wkdrop>드랍</button>`}</div></div></div>`; };
+        <div class="an-act">${st === 'line' ? '<span class="an-st">✅ 생산 라인</span>' : st === 'mass' ? '<span class="an-st">🏭 양산 중</span>' : st === 'dropped' ? '<span class="an-st">드랍함</span>' : `<button class="chip sm" data-wkline="솔">→솔루션즈</button><button class="chip sm" data-wkline="웰">→웰니스</button><button class="chip sm" data-wkline="기타">→롱폼</button><button class="chip sm" data-wkline="미">→미국</button><button class="chip sm cd-del" data-wkdrop>드랍</button>`}</div></div></div>`; };
   ab.innerHTML = `<p class="lede" style="margin:6px 0 10px">${wk ? esc(wk.slice(5).replace('-', '/')) + ' 주' : ''} · 등록한 계정의 최근 2주 영상 중 <b>좋아요+댓글이 그 계정 평소보다 크게 뛴 10편</b>(계정당 1편)입니다. 조회수가 아니라 반응으로 골랐습니다. 매주 월요일 아침에 바뀝니다.</p>
     <div class="an-grid">${list.map(card).join('') || '<p class="lede">아직 없습니다. 월요일 아침에 만들어집니다.</p>'}</div>`;
   const P = b => list.find(x => String(x.tpost_id) === b.closest('[data-wkid]').dataset.wkid);
