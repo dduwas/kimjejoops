@@ -357,7 +357,7 @@ $('#cd-add') && ($('#cd-add').onclick = async () => {
    분석 대상: kj_targets 최근 게시물 조회수를 n8n 46이 인스타 공식 API로 수집(kj_tposts). v80: 출처(sources) 표시·필터 제거
      → 계정 평소(중앙값) 대비 2.5배↑·2만↑ 또는 30만↑ = 🔥 터진 영상 → AI가 주제·형식·훅·김제조 각도 태깅
    대본 양산: 고른 영상·콘텐츠 후보·링크 → 형식(kj_formats) + 김제조 대본 스킬로 초안 N개(kj-anal 함수) → 하나 골라 생산 라인(대본 단계)으로 */
-let anTab = 'hot', anSel = new Set(), anDays = 90, anFmt = '', anSort = 'score', anData = null, msTimer = null, anPush = false;
+let anTab = 'week', anSel = new Set(), anDays = 90, anFmt = '', anSort = 'score', anData = null, msTimer = null, anPush = false;
 let anTSel = new Set(), anTSort = 'followers', anTDesc = true;   // v80 계정 탭: 다중 선택 + 정렬
 /* v108 (11-15 대표 지시) 분석 대상 재분류 — 계정마다 시장(한국·미국·중국) · 계정 유형(5유형) · 주제(뷰티·건강일반·영양제)
    영상 틀은 6종(판정·검증·고민해결·추구미·제형·리듬·감성무드)으로 정리. 옛 틀 이름은 화면에서 새 이름으로 바꿔 보여 준다. */
@@ -447,14 +447,16 @@ async function renderOpsAnal(body){
   body.innerHTML = `<div class="an-head"><b>분석 대상 ${targets.length}계정</b> · 수집 ${fetched}${errs ? ` · 오류 ${errs}` : ''} · 영상 ${posts.length} · 🔥 ${posts.filter(p => p.hot).length}
       <button class="chip sm" id="an-re">↻</button><button class="chip sm" id="an-addjump">＋ 계정 추가·삭제</button>${posts.some(p => p.hot && !p.ai_at) ? '<button class="chip sm" id="an-tag">🤖 AI 분류 지금</button>' : ''}</div>
     
-    <div class="an-tabs">${chip('data-antab', 'hot', anTab, '🔥 추천')}${chip('data-antab', 'all', anTab, '📊 전체 영상')}${chip('data-antab', 'caro', anTab, '🖼 캐러셀')}${chip('data-antab', 'targets', anTab, '👥 계정 ' + targets.length)}</div>
+    <div class="an-tabs">${chip('data-antab', 'week', anTab, '⭐ 이번 주 10개')}${chip('data-antab', 'hot', anTab, '🔥 추천')}${chip('data-antab', 'all', anTab, '📊 전체 영상')}${chip('data-antab', 'caro', anTab, '🖼 캐러셀')}${chip('data-antab', 'own', anTab, '📈 우리 결과')}${chip('data-antab', 'targets', anTab, '👥 계정 ' + targets.length)}</div>
     <div id="an-body"></div>`;
-  body.querySelector('#an-re').onclick = async () => { anData = null; renderOpsAnal(body); };
+  body.querySelector('#an-re').onclick = async () => { anData = null; anWeek = null; anOwn = null; renderOpsAnal(body); };
   body.querySelector('#an-addjump').onclick = () => { anTab = 'targets'; renderOpsAnal(body); setTimeout(() => { const i = body.querySelector('#an-h'); if (i) i.focus(); }, 60); };
   const tb = body.querySelector('#an-tag'); if (tb) tb.onclick = async () => { tb.disabled = true; tb.textContent = '분류 중…'; const j = await kjFn({ action: 'tag_now' }); if (j.error) uiAlert(j.error); anData = null; renderOpsAnal(body); };
   body.querySelectorAll('[data-antab]').forEach(b => b.onclick = () => { anTab = b.dataset.antab; renderOpsAnal(body); });
   const ab = body.querySelector('#an-body');
   if (anTab === 'thr') anTab = 'hot';   // 11-26 대표: 쓰레드 탭 없앰
+  if (anTab === 'week') return renderAnWeek(ab, body, T);
+  if (anTab === 'own') return renderAnOwn(ab);
   if (anTab === 'targets') return renderAnTargets(ab, body);
   if (anTab === 'caro') return renderAnCaro(ab, body, T);
   ab.innerHTML = `<div class="an-filters"><span>기간</span>${[[30, '30일'], [90, '90일'], [0, '전체']].map(([v, l]) => chip('data-andays', v, anDays, l)).join('')}
@@ -878,3 +880,57 @@ function fmtEdit(f){
   + '.an-rec-c{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px dashed #ecd98a;padding:9px 0}.an-rec-t{min-width:0;flex:1}.an-rec-b{display:flex;gap:6px;flex:0 0 auto}'
   + '@media (max-width:720px){.an-rec-c{flex-direction:column;align-items:stretch}.an-rec-b button{flex:1}}';
   document.head.appendChild(st); })();
+
+/* v126 (12-01 대표 결정) ⭐ 이번 주 10개 — 등록한 분석 대상 계정의 최근 14일 영상 중, 좋아요+댓글이 그 계정 평소(120일 중앙값)의 몇 배인지로 10편(계정당 1편).
+   형식 분류·형식 조건 없음. 새로 긁지 않고 이미 모은 kj_tposts 만 쓴다. 목록은 매주 월 아침 AI 컴퓨터(kj_picks10.py)가 kj_weekly_picks 에 만든다. */
+let anWeek = null, anOwn = null;
+async function renderAnWeek(ab, body, T){
+  if (!anWeek) { ab.innerHTML = '<p class="lede">불러오는 중…</p>'; const { data, error } = await sb.from('kj_weekly_picks').select('*').order('week_start', { ascending: false }).order('rank').limit(30); if (error) { ab.innerHTML = `<p class="lede">${esc(cleanErr(error.message))}</p>`; return; } anWeek = data || []; }
+  const wk = anWeek.length ? anWeek[0].week_start : null; const list = anWeek.filter(p => p.week_start === wk);
+  const live = new Map((anData.posts || []).map(p => [String(p.id), p]));
+  const md = d => d ? (new Date(d).getMonth() + 1) + '/' + new Date(d).getDate() : '';
+  const stOf = p => (live.get(String(p.tpost_id)) || {}).status || p._st || 'new';
+  const card = p => { const tg = T.get(p.handle) || {}, st = stOf(p), x = +p.eng_x || 0;
+    return `<div class="an-card" data-wkid="${esc(String(p.tpost_id))}">
+      <div class="an-perf" style="margin:0 0 6px;padding:8px 10px;border-radius:10px;background:${x >= 10 ? '#fff4e6' : '#fff9db'}"><b style="font-size:17px;color:#d9480f">${p.rank}위 · 평소의 ${esc(String(x))}배</b>
+        <div style="font-size:12px;color:#495057;margin-top:2px">♥ ${opsN(p.likes)} · 💬 ${opsN(p.comments)} · 이 계정 평소 ${opsN(Math.round(+p.eng_med || 0))}</div></div>
+      ${kjReferenceMarkup(p.permalink, '@' + p.handle, p.thumb, p.video)}
+      <div class="an-b"><div class="an-acc">@${esc(p.handle)}${p.followers ? ' · ' + opsN(p.followers) : ''}${p.posted_at ? ' · ' + md(p.posted_at) : ''}${p.market ? ' · ' + esc(p.market) : ''}</div>
+        <div class="an-cap">${esc((p.caption || '').slice(0, 110))}</div>
+        <div class="an-act">${st === 'line' ? '<span class="an-st">✅ 생산 라인</span>' : st === 'mass' ? '<span class="an-st">🏭 양산 중</span>' : st === 'dropped' ? '<span class="an-st">드랍함</span>' : `<button class="chip sm" data-wkline="솔">→솔루션즈</button><button class="chip sm" data-wkline="웰">→웰니스</button><button class="chip sm" data-wkline="기타">→롱폼</button><button class="chip sm cd-del" data-wkdrop>드랍</button>`}</div></div></div>`; };
+  ab.innerHTML = `<p class="lede" style="margin:6px 0 10px">${wk ? esc(wk.slice(5).replace('-', '/')) + ' 주' : ''} · 등록한 계정의 최근 2주 영상 중 <b>좋아요+댓글이 그 계정 평소보다 크게 뛴 10편</b>(계정당 1편)입니다. 조회수가 아니라 반응으로 골랐습니다. 매주 월요일 아침에 바뀝니다.</p>
+    <div class="an-grid">${list.map(card).join('') || '<p class="lede">아직 없습니다. 월요일 아침에 만들어집니다.</p>'}</div>`;
+  const P = b => list.find(x => String(x.tpost_id) === b.closest('[data-wkid]').dataset.wkid);
+  const setSt = async (p, patch) => { const { data, error } = await sb.from('kj_tposts').update({ ...patch, decided_at: new Date().toISOString() }).eq('id', p.tpost_id).select('id'); if (error || !data?.length) { uiAlert(error ? cleanErr(error.message) : '저장 안 됨'); return false; } const lp = live.get(String(p.tpost_id)); if (lp) Object.assign(lp, patch); p._st = patch.status; return true; };
+  ab.querySelectorAll('[data-wkdrop]').forEach(b => b.onclick = async () => { const p = P(b); if (await setSt(p, { status: 'dropped' })) renderAnWeek(ab, body, T); });
+  ab.querySelectorAll('[data-wkline]').forEach(b => b.onclick = async () => {
+    const p = P(b), team = b.dataset.wkline; if (!TEAM_LABEL[team] || b.disabled) return; b.closest('[data-wkid]').querySelectorAll('[data-wkline]').forEach(x => x.disabled = true);
+    const title = ((p.caption || '').split('\n').find(x => x.trim()) || '@' + p.handle).replace(/\s+/g, ' ').slice(0, 60);
+    const { data, error } = await sb.from('contents').insert({ title, stage: IDEA, team_tag: team, reference_url: p.permalink, ref_video: p.video || null, ref_thumb: p.thumb || null,
+      next_action: `⭐ 이번 주 10개(@${p.handle}, 좋아요+댓글 ${opsN((+p.likes || 0) + (+p.comments || 0))}, 평소의 ${p.eng_x}배)에서 넘어옴`.slice(0, 500) }).select('id').single();
+    if (error) { b.closest('[data-wkid]').querySelectorAll('[data-wkline]').forEach(x => x.disabled = false); return uiAlert(cleanErr(error.message)); }
+    await setSt(p, { status: 'line', content_id: data.id }); await refresh(); poToast(`생산 라인(${TEAM_LABEL[team]}) 아이디어로 넘겼습니다.`); renderAnWeek(ab, body, T); });
+}
+/* v126 📈 우리 결과 — 메인 계정에 올린 영상의 도달·반응(게시 7일차에 굳힘)과, 참고한 원본의 반응을 한 줄에 나란히.
+   AI 컴퓨터(kj_own_insights.py)가 매일 새벽 kj_own_posts 에 기록. 원본 수치는 이미 모아 둔 자료에서만 찾는다(새로 긁지 않음). */
+async function renderAnOwn(ab){
+  if (!anOwn) { ab.innerHTML = '<p class="lede">불러오는 중…</p>'; const { data, error } = await sb.from('kj_own_posts').select('*').order('posted_at', { ascending: false }).limit(80); if (error) { ab.innerHTML = `<p class="lede">${esc(cleanErr(error.message))}</p>`; return; } anOwn = data || []; }
+  const md = d => d ? (new Date(d).getMonth() + 1) + '/' + new Date(d).getDate() : '';
+  const n = v => v == null ? '–' : opsN(v);
+  const td = 'padding:7px 8px;border-bottom:1px solid #e9ecef;vertical-align:top;font-size:13px';
+  const row = p => { const fix = p.d7_at && +p.d7_age <= 8;
+    const reach = fix ? p.d7_reach : p.reach, er = fix ? p.d7_eng_rate : p.eng_rate, sh = fix ? p.d7_shares : p.shares, sv = fix ? p.d7_saved : p.saved;
+    const refE = p.ref_likes != null ? (+p.ref_likes || 0) + (+p.ref_comments || 0) : null;
+    return `<tr><td style="${td};white-space:nowrap">${md(p.posted_at)}</td>
+      <td style="${td};min-width:170px"><a href="${esc(p.permalink)}" target="_blank" rel="noopener">${esc((p.content_title || (p.caption || '').split('\n')[0] || p.code).slice(0, 30))}</a><div style="font-size:11px;color:#868e96">${p.team_tag ? esc(TEAM_LABEL[p.team_tag] || p.team_tag) : '카드 연결 안 됨'}${p.product_type && p.product_type !== 'REELS' ? ' · 게시물' : ''}</div></td>
+      <td style="${td};white-space:nowrap;text-align:right"><b>${n(reach)}</b><div style="font-size:11px;color:#868e96">${fix ? '7일차' : p.age_days + '일차'}</div></td>
+      <td style="${td};white-space:nowrap;text-align:right"><b>${er == null ? '–' : er + '%'}</b><div style="font-size:11px;color:#868e96">공유 ${n(sh)} · 저장 ${n(sv)}</div></td>
+      <td style="${td};white-space:nowrap;text-align:right">${p.avg_watch_ms ? (p.avg_watch_ms / 1000).toFixed(1) + '초' : '–'}<div style="font-size:11px;color:#868e96">${p.skip_rate != null ? '넘김 ' + Math.round(p.skip_rate) + '%' : ''}</div></td>
+      <td style="${td};min-width:150px">${p.ref_url ? `<a href="${esc(p.ref_url)}" target="_blank" rel="noopener">${p.ref_handle ? '@' + esc(String(p.ref_handle).replace(/^.*\(@([^)]+)\).*$/, '$1')) : '원본 보기'}</a><div style="font-size:11px;color:#868e96">${refE != null ? '♥+💬 ' + opsN(refE) + (p.ref_eng_x ? ' · 평소의 ' + p.ref_eng_x + '배' : '') : '원본 수치 없음'}</div>` : '<span style="color:#adb5bd">참고 링크 없음</span>'}</td></tr>`; };
+  const withRef = anOwn.filter(p => p.ref_url).length, linked = anOwn.filter(p => p.content_id).length;
+  const th = 'padding:6px 8px;text-align:left;font-size:12px;color:#495057;border-bottom:2px solid #dee2e6;white-space:nowrap';
+  ab.innerHTML = `<p class="lede" style="margin:6px 0 10px">메인 계정에 올린 ${anOwn.length}편입니다. <b>도달</b>은 본 사람 수, <b>반응율</b>은 (좋아요+댓글+저장+공유)÷도달입니다. 게시 7일째 값으로 굳혀 비교합니다(7일이 안 됐거나 기록 시작 전 영상은 며칠차인지 표시).<br>
+      생산 라인 카드와 연결된 것 ${linked}편 · 참고한 원본이 적힌 것 ${withRef}편. 카드에 <b>게시 링크</b>와 <b>참고 링크</b>를 넣어야 원본과 나란히 보입니다.</p>
+    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;background:#fff"><thead><tr><th style="${th}">게시</th><th style="${th}">우리 영상</th><th style="${th};text-align:right">도달</th><th style="${th};text-align:right">반응율</th><th style="${th};text-align:right">평균 시청</th><th style="${th}">참고한 원본</th></tr></thead>
+      <tbody>${anOwn.map(row).join('') || '<tr><td colspan="6" style="padding:14px">아직 기록이 없습니다.</td></tr>'}</tbody></table></div>`;
+}
