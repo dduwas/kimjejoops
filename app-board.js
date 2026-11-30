@@ -77,7 +77,7 @@ function ownerNames(ids){
 }
 
 // v33: 웰(웰니스박스 촬영, 김호준 담당) / 솔(김주성·채진병·강민형 담당) / 기타 — contents.team_tag, 비어 있으면 담당자로 추정
-const TEAM_TAGS = ['웰', '솔', '기타', '외'];   // v70: 외 = 외국어(글로벌 계정용) 라인
+const TEAM_TAGS = ['웰', '솔', '기타', '중', '미'];   // v114 (12-01 대표) 외국어 라인을 중국(중)·미국(미)으로 분리 —   // v70: 외 = 외국어(글로벌 계정용) 라인
 function teamTag(c){
   if ((c.channels || []).some(ch => /롱폼|퀵릴스|카루셀|캐러셀/.test(ch))) return '기타'; // v83: 롱폼·퀵릴스·캐러셀 카드는 모두 '롱폼/퀵릴스/캐러셀' 라인
   if (c.team_tag) return c.team_tag;
@@ -87,8 +87,8 @@ function teamTag(c){
   return '기타';
 }
 // v34: 화면 이름은 '담당팀' — 웰니스박스(웰) / 솔루션즈(솔) / 기타. 담당자를 고르면 자동으로 정해지고, 직접 바꿀 수 있다
-const TEAM_LABEL = { '웰': '웰니스박스', '솔': '솔루션즈', '기타': '롱폼/퀵릴스/캐러셀', '외': '외국어' };
-const teamCls = t => t === '웰' ? 'w' : t === '솔' ? 's' : t === '외' ? 'g' : 'e';
+const TEAM_LABEL = { '웰': '웰니스박스', '솔': '솔루션즈', '기타': '롱폼/퀵릴스/캐러셀', '중': '중국', '미': '미국', '외': '외국어' };
+const teamCls = t => t === '웰' ? 'w' : t === '솔' ? 's' : (t === '중' || t === '미' || t === '외') ? 'g' : 'e';
 const teamByOwners = ids => { const n = (ids || []).map(nameOf).join(' '); return /김호준|유현일/.test(n) ? '웰' : /김주성|채진병|강민형/.test(n) ? '솔' : null; };
 const tagHTML = c => { const t = teamTag(c); return `<span class="ttag ttag-${teamCls(t)}" title="담당팀: ${TEAM_LABEL[t] || t}">${t}</span>`; };
 
