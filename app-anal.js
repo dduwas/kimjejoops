@@ -286,6 +286,21 @@ async function loadCands(){
 }
 function cdBadge(){ const b = document.getElementById('cd-badge'); if (!b) return; const n = CANDS.filter(c => c.status === 'new').length; b.textContent = n; b.classList.toggle('hide', !n); }
 const cdDate = s => { if (!s) return ''; const d = new Date(s); return (d.getMonth() + 1) + '/' + d.getDate(); };
+/* 12-07 대표: 후보 카드에 '얼마나 터졌나' — kj_cand_stats.py(공식 API, @kjs_ref)가 채운 조회·좋아요·댓글·그 계정 평소(중앙값) 대비 배수 */
+let cdSort = (() => { try { return localStorage.getItem('kj_cdsort') || 'new'; } catch (e) { return 'new'; } })();
+const cdX = c => Math.max(+c.views_x || 0, +c.eng_x || 0);
+function cdStats(c){
+  if (!document.getElementById('cd-st-css')) { const st = document.createElement('style'); st.id = 'cd-st-css';
+    st.textContent = `.cd-st{border-radius:10px;padding:7px 10px;margin:2px 0 6px;background:#f5f5f3;font-size:13px;line-height:1.5}.cd-st .n{font-size:15px;font-weight:800;color:#111;margin-right:8px}.cd-st .s{color:#666;font-size:12px}
+.cd-st.hot{background:#fff1e6}.cd-st.big{background:#ffe3d6}.cd-st .tag{float:right;font-weight:800;font-size:12.5px;border-radius:999px;padding:1px 8px;background:#fff}.cd-st.hot .tag,.cd-st.big .tag{color:#E8590C}.cd-st.low .tag{color:#888}.cd-sort{margin-left:8px}`;
+    document.head.appendChild(st); }
+  if (c.views == null && c.likes == null) return c.stats_at ? '<div class="cd-st low"><span class="s">숫자를 못 읽었습니다(오래된 영상·개인 계정)</span></div>' : '<div class="cd-st low"><span class="s">조회수 확인 중… (1시간 안)</span></div>';
+  const x = cdX(c), cls = x >= 5 ? 'big' : x >= 2.5 ? 'hot' : x && x < 1 ? 'low' : '';
+  const tag = x >= 5 ? '🔥🔥 크게 터짐' : x >= 2.5 ? '🔥 터짐' : x && x < 1 ? '평소 이하' : x ? '평소 수준' : '';
+  const xs = [c.views_x != null ? '조회 ' + Number(c.views_x).toFixed(1) + '배' : '', c.eng_x != null ? '반응(좋아요+댓글) ' + Number(c.eng_x).toFixed(1) + '배' : ''].filter(Boolean).join(' · ');
+  return `<div class="cd-st ${cls}">${tag ? '<span class="tag">' + tag + '</span>' : ''}${c.views != null ? '<span class="n">👁 ' + opsN(c.views) + '</span>' : ''}<span class="n">❤ ${opsN(c.likes || 0)}</span><span class="n">💬 ${opsN(c.comments || 0)}</span>
+    <div class="s">${xs ? '평소 대비 ' + xs : ''}${c.followers ? (xs ? ' · ' : '') + '팔로워 ' + opsN(c.followers) : ''}${c.posted_at ? ' · ' + cdDate(c.posted_at) + ' 게시' : ''}</div></div>`;
+}
 function cdCard(c){
   const t = c.title || (c.caption || '').split('\n').find(x => x.trim()) || '미리보기 준비 중 (최대 20분)';
   const acts = c.status === 'new'
@@ -295,7 +310,7 @@ function cdCard(c){
     : `<div class="cd-act"><button class="chip sm" data-cdback>되살리기</button><button class="chip sm cd-del" data-cddel>삭제</button></div>`;
   return `<div class="cd-card" data-cdid="${c.id}">
     ${kjReferenceMarkup(c.url, t, c.thumb, c.video)}
-    <div class="cd-b"><div class="cd-acc">${esc(c.account || '인스타그램')}</div>
+    <div class="cd-b">${cdStats(c)}<div class="cd-acc">${esc(c.account || '인스타그램')}</div>
       <div class="cd-ti">${esc(t)}</div>
       ${c.caption ? `<div class="cd-cap">${esc(c.caption.slice(0, 220))}</div>` : ''}
       ${c.note ? `<div class="cd-note">💬 ${esc(c.note)}</div>` : ''}
@@ -331,10 +346,12 @@ async function renderCands(){
   }
   const rh = document.getElementById('cd-room-h'); if (rh) rh.textContent = cdRoomRow(cdRoom)[2] + '에 공유된 레퍼런스입니다.';
   const chips = document.getElementById('cd-chips');
-  chips.innerHTML = [['new', '새 후보'], ['moved', '넘김'], ['dropped', '드랍']].map(([k, l]) => `<button class="chip ${k === cdTab ? 'on' : ''}" data-cdtab="${k}">${l} ${cnt(k)}</button>`).join('') + '<button class="chip" id="cd-reload" title="새로 불러오기">↻</button>';
+  chips.innerHTML = [['new', '새 후보'], ['moved', '넘김'], ['dropped', '드랍']].map(([k, l]) => `<button class="chip ${k === cdTab ? 'on' : ''}" data-cdtab="${k}">${l} ${cnt(k)}</button>`).join('') + '<button class="chip" id="cd-reload" title="새로 불러오기">↻</button>' + `<span class="cd-sort">${[['new', '최신순'], ['hot', '🔥 터진 순']].map(([k, l]) => `<button class="chip sm ${cdSort === k ? 'on' : ''}" data-cdsort="${k}">${l}</button>`).join('')}</span>`;
   chips.querySelectorAll('[data-cdtab]').forEach(b => b.onclick = () => { cdTab = b.dataset.cdtab; renderCands(); });
   chips.querySelector('#cd-reload').onclick = async () => { cdLoaded = false; await renderCands(); };
+  chips.querySelectorAll('[data-cdsort]').forEach(b => b.onclick = () => { cdSort = b.dataset.cdsort; try { localStorage.setItem('kj_cdsort', cdSort); } catch (e) {} renderCands(); });
   const list = inRoom.filter(c => c.status === cdTab);
+  if (cdSort === 'hot') list.sort((a, b) => cdX(b) - cdX(a) || (b.views || 0) - (a.views || 0));
   const box = document.getElementById('cd-list');
   box.innerHTML = list.length ? `<div class="cd-grid">${list.map(cdCard).join('')}</div>` : `<p class="lede" style="margin-top:14px">${cdTab === 'new' ? '새 후보가 없습니다. ' + cdRoomRow(cdRoom)[2] + '에 릴스를 공유하면 20분 안에 여기 들어옵니다.' : '없습니다.'}</p>`;
   const get = el => CANDS.find(c => c.id === el.closest('[data-cdid]').dataset.cdid);
