@@ -289,6 +289,21 @@ const cdDate = s => { if (!s) return ''; const d = new Date(s); return (d.getMon
 /* 12-07 대표: 후보 카드에 '얼마나 터졌나' — kj_cand_stats.py(공식 API, @kjs_ref)가 채운 조회·좋아요·댓글·그 계정 평소(중앙값) 대비 배수 */
 let cdSort = (() => { try { return localStorage.getItem('kj_cdsort') || 'new'; } catch (e) { return 'new'; } })();
 const cdX = c => Math.max(+c.views_x || 0, +c.eng_x || 0);
+/* 12-07 대표: 국가별로 따로 보기 — 후보에 국가 칸이 없어 링크·글자로 판정(더우인·샤오홍슈=중국, 한글=한국, 가나=일본, 한자=중국, 영문=영어권) */
+let cdCc = (() => { try { return localStorage.getItem('kj_cdcc') || ''; } catch (e) { return ''; } })();
+const CD_CC = [['한국', '🇰🇷 한국'], ['영어권', '🇺🇸 영어권'], ['중국', '🇨🇳 중국'], ['일본', '🇯🇵 일본'], ['기타', '기타']];
+function cdCountry(c){
+  if (/douyin|xiaohongshu|xhslink|weibo|bilibili/i.test(c.url || '')) return '중국';
+  const t = [c.title, c.caption].filter(Boolean).join(' ') || '';
+  const a = c.account || '';
+  if (/[\uAC00-\uD7A3]/.test(t)) return '한국';
+  if (/[\u3040-\u30FF]/.test(t)) return '일본';
+  if (/[\u0400-\u04FF]{3,}/.test(t + a)) return '기타';
+  if (/[\u4E00-\u9FFF]/.test(t)) return '중국';
+  if (/[A-Za-z]{3,}/.test(t)) return '영어권';
+  if (/[\uAC00-\uD7A3]/.test(a)) return '한국';
+  return t || a ? (/[A-Za-z]{3,}/.test(a) ? '영어권' : '기타') : '기타';
+}
 function cdStats(c){
   if (!document.getElementById('cd-st-css')) { const st = document.createElement('style'); st.id = 'cd-st-css';
     st.textContent = `.cd-st{border-radius:10px;padding:7px 10px;margin:2px 0 6px;background:#f5f5f3;font-size:13px;line-height:1.5}.cd-st .n{font-size:15px;font-weight:800;color:#111;margin-right:8px}.cd-st .s{color:#666;font-size:12px}
@@ -310,7 +325,7 @@ function cdCard(c){
     : `<div class="cd-act"><button class="chip sm" data-cdback>되살리기</button><button class="chip sm cd-del" data-cddel>삭제</button></div>`;
   return `<div class="cd-card" data-cdid="${c.id}">
     ${kjReferenceMarkup(c.url, t, c.thumb, c.video)}
-    <div class="cd-b">${cdStats(c)}<div class="cd-acc">${esc(c.account || '인스타그램')}</div>
+    <div class="cd-b">${cdStats(c)}<div class="cd-acc">${{ 한국: '🇰🇷', 영어권: '🇺🇸', 중국: '🇨🇳', 일본: '🇯🇵' }[cdCountry(c)] || ''} ${esc(c.account || '인스타그램')}</div>
       <div class="cd-ti">${esc(t)}</div>
       ${c.caption ? `<div class="cd-cap">${esc(c.caption.slice(0, 220))}</div>` : ''}
       ${c.note ? `<div class="cd-note">💬 ${esc(c.note)}</div>` : ''}
@@ -350,7 +365,11 @@ async function renderCands(){
   chips.querySelectorAll('[data-cdtab]').forEach(b => b.onclick = () => { cdTab = b.dataset.cdtab; renderCands(); });
   chips.querySelector('#cd-reload').onclick = async () => { cdLoaded = false; await renderCands(); };
   chips.querySelectorAll('[data-cdsort]').forEach(b => b.onclick = () => { cdSort = b.dataset.cdsort; try { localStorage.setItem('kj_cdsort', cdSort); } catch (e) {} renderCands(); });
-  const list = inRoom.filter(c => c.status === cdTab);
+  const tabAll = inRoom.filter(c => c.status === cdTab);
+  const ccN = k => tabAll.filter(c => cdCountry(c) === k).length;
+  chips.insertAdjacentHTML('beforeend', `<span class="cd-sort cd-cc">${[['', '🌐 전체 ' + tabAll.length], ...CD_CC.filter(([k]) => ccN(k) || k === cdCc).map(([k, l]) => [k, l + ' ' + ccN(k)])].map(([k, l]) => `<button class="chip sm ${cdCc === k ? 'on' : ''}" data-cdcc="${k}">${l}</button>`).join('')}</span>`);
+  chips.querySelectorAll('[data-cdcc]').forEach(b => b.onclick = () => { cdCc = b.dataset.cdcc; try { localStorage.setItem('kj_cdcc', cdCc); } catch (e) {} renderCands(); });
+  const list = tabAll.filter(c => !cdCc || cdCountry(c) === cdCc);
   if (cdSort === 'hot') list.sort((a, b) => cdX(b) - cdX(a) || (b.views || 0) - (a.views || 0));
   const box = document.getElementById('cd-list');
   box.innerHTML = list.length ? `<div class="cd-grid">${list.map(cdCard).join('')}</div>` : `<p class="lede" style="margin-top:14px">${cdTab === 'new' ? '새 후보가 없습니다. ' + cdRoomRow(cdRoom)[2] + '에 릴스를 공유하면 20분 안에 여기 들어옵니다.' : '없습니다.'}</p>`;
