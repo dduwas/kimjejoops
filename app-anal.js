@@ -291,7 +291,7 @@ let cdSort = (() => { try { return localStorage.getItem('kj_cdsort') || 'new'; }
 const cdX = c => Math.max(+c.views_x || 0, +c.eng_x || 0);
 /* 12-07 대표: 국가별로 따로 보기 — 후보에 국가 칸이 없어 링크·글자로 판정(더우인·샤오홍슈=중국, 한글=한국, 가나=일본, 한자=중국, 영문=영어권) */
 let cdCc = (() => { try { return localStorage.getItem('kj_cdcc') || ''; } catch (e) { return ''; } })();
-const CD_CC = [['한국', '🇰🇷 한국'], ['영어권', '🇺🇸 영어권'], ['중국', '🇨🇳 중국'], ['일본', '🇯🇵 일본'], ['기타', '기타']];
+const CD_CC = [['한국', '한국'], ['영어권', '영어권'], ['중국', '중국'], ['일본', '일본'], ['기타', '기타']];
 function cdCountry(c){
   if (/douyin|xiaohongshu|xhslink|weibo|bilibili/i.test(c.url || '')) return '중국';
   const t = [c.title, c.caption].filter(Boolean).join(' ') || '';
@@ -307,7 +307,7 @@ function cdCountry(c){
 function cdStats(c){
   if (!document.getElementById('cd-st-css')) { const st = document.createElement('style'); st.id = 'cd-st-css';
     st.textContent = `.cd-st{border-radius:10px;padding:7px 10px;margin:2px 0 6px;background:#f5f5f3;font-size:13px;line-height:1.5}.cd-st .n{font-size:15px;font-weight:800;color:#111;margin-right:8px}.cd-st .s{color:#666;font-size:12px}
-.cd-st.hot{background:#fff1e6}.cd-st.big{background:#ffe3d6}.cd-st .tag{float:right;font-weight:800;font-size:12.5px;border-radius:999px;padding:1px 8px;background:#fff}.cd-st.hot .tag,.cd-st.big .tag{color:#E8590C}.cd-st.low .tag{color:#888}.cd-sort{margin-left:8px}`;
+.cd-st.hot{background:#fff1e6}.cd-st.big{background:#ffe3d6}.cd-st .tag{float:right;font-weight:800;font-size:12.5px;border-radius:999px;padding:1px 8px;background:#fff}.cd-st.hot .tag,.cd-st.big .tag{color:#E8590C}.cd-cc1{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-right:2px;color:#555;background:#fff}.cd-st.low .tag{color:#888}.cd-sort{margin-left:8px}`;
     document.head.appendChild(st); }
   if (c.views == null && c.likes == null) return c.stats_at ? '<div class="cd-st low"><span class="s">숫자를 못 읽었습니다(오래된 영상·개인 계정)</span></div>' : '<div class="cd-st low"><span class="s">조회수 확인 중… (1시간 안)</span></div>';
   const x = cdX(c), cls = x >= 5 ? 'big' : x >= 2.5 ? 'hot' : x && x < 1 ? 'low' : '';
@@ -323,14 +323,15 @@ function cdCard(c){
        <div class="cd-act"><button class="chip sm" data-cdmass>🏭 대본 양산</button><button class="chip sm" data-cddrop>드랍</button><button class="chip sm cd-del" data-cddel>삭제</button></div>`
     : c.status === 'moved' ? `<div class="cd-done">✅ 생산 라인(${esc(TEAM_LABEL[c.team_tag] || c.team_tag || '')})으로 넘김 · ${cdDate(c.decided_at)}</div>`
     : `<div class="cd-act"><button class="chip sm" data-cdback>되살리기</button><button class="chip sm cd-del" data-cddel>삭제</button></div>`;
+  const khb = `<div class="cd-act" style="margin-top:4px"><button class="chip sm" data-cdkh title="운영노하우 게시판에 쌓기(생산 라인과 별개)">📚 운영노하우로</button></div>`;
   return `<div class="cd-card" data-cdid="${c.id}">
     ${kjReferenceMarkup(c.url, t, c.thumb, c.video)}
-    <div class="cd-b">${cdStats(c)}<div class="cd-acc">${{ 한국: '🇰🇷', 영어권: '🇺🇸', 중국: '🇨🇳', 일본: '🇯🇵' }[cdCountry(c)] || ''} ${esc(c.account || '인스타그램')}</div>
+    <div class="cd-b">${cdStats(c)}<div class="cd-acc"><span class="cd-cc1">${esc(cdCountry(c))}</span> ${esc(c.account || '인스타그램')}</div>
       <div class="cd-ti">${esc(t)}</div>
       ${c.caption ? `<div class="cd-cap">${esc(c.caption.slice(0, 220))}</div>` : ''}
       ${c.note ? `<div class="cd-note">💬 ${esc(c.note)}</div>` : ''}
       <div class="cd-meta">${c.src === 'manual' ? '직접 추가' : '공유 @' + esc(c.shared_by || '?')} · ${cdDate(c.shared_at || c.created_at)}</div>
-      ${acts}</div></div>`;
+      ${acts}${khb}</div></div>`;
 }
 async function cdSet(c, patch){
   const { data, error } = await sb.from('kj_candidates').update({ ...patch, decided_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', c.id).select('id');
@@ -367,7 +368,7 @@ async function renderCands(){
   chips.querySelectorAll('[data-cdsort]').forEach(b => b.onclick = () => { cdSort = b.dataset.cdsort; try { localStorage.setItem('kj_cdsort', cdSort); } catch (e) {} renderCands(); });
   const tabAll = inRoom.filter(c => c.status === cdTab);
   const ccN = k => tabAll.filter(c => cdCountry(c) === k).length;
-  chips.insertAdjacentHTML('beforeend', `<span class="cd-sort cd-cc">${[['', '🌐 전체 ' + tabAll.length], ...CD_CC.filter(([k]) => ccN(k) || k === cdCc).map(([k, l]) => [k, l + ' ' + ccN(k)])].map(([k, l]) => `<button class="chip sm ${cdCc === k ? 'on' : ''}" data-cdcc="${k}">${l}</button>`).join('')}</span>`);
+  chips.insertAdjacentHTML('beforeend', `<span class="cd-sort cd-cc">${[['', '모든 국가 ' + tabAll.length], ...CD_CC.filter(([k]) => ccN(k) || k === cdCc).map(([k, l]) => [k, l + ' ' + ccN(k)])].map(([k, l]) => `<button class="chip sm ${cdCc === k ? 'on' : ''}" data-cdcc="${k}">${l}</button>`).join('')}</span>`);
   chips.querySelectorAll('[data-cdcc]').forEach(b => b.onclick = () => { cdCc = b.dataset.cdcc; try { localStorage.setItem('kj_cdcc', cdCc); } catch (e) {} renderCands(); });
   const list = tabAll.filter(c => !cdCc || cdCountry(c) === cdCc);
   if (cdSort === 'hot') list.sort((a, b) => cdX(b) - cdX(a) || (b.views || 0) - (a.views || 0));
@@ -376,6 +377,7 @@ async function renderCands(){
   const get = el => CANDS.find(c => c.id === el.closest('[data-cdid]').dataset.cdid);
   box.querySelectorAll('[data-cdmv]').forEach(b => b.onclick = async () => { b.disabled = true; await cdMove(get(b), b.dataset.cdmv); cdBadge(); renderCands(); });
   box.querySelectorAll('[data-cdmass]').forEach(b => b.onclick = () => { const c = get(b); kjMassModal([{ cand_id: c.id, label: c.title || c.account || '후보' }]); });
+  box.querySelectorAll('[data-cdkh]').forEach(b => b.onclick = async () => { const c = get(b); b.disabled = true; const id = await khAdd({ url: c.url, thumb: c.thumb, video: c.video, account: c.account, title: c.title, caption: c.caption, src: 'cand', src_id: c.id, views: c.views, likes: c.likes, comments: c.comments, ratio: (c.views_x != null || c.eng_x != null) ? cdX(c) : null }); b.textContent = id ? '📚 운영노하우에 넣음' : '📚 운영노하우로'; b.disabled = !!id; });
   box.querySelectorAll('[data-cddrop]').forEach(b => b.onclick = async () => { if (await cdSet(get(b), { status: 'dropped' })) { cdBadge(); renderCands(); } });
   box.querySelectorAll('[data-cdback]').forEach(b => b.onclick = async () => { if (await cdSet(get(b), { status: 'new' })) { cdBadge(); renderCands(); } });
   box.querySelectorAll('[data-cddel]').forEach(b => b.onclick = async () => { const c = get(b); if (!await uiConfirm('이 후보를 지웁니다.\n목록에서 사라지고 다시 수집되지 않습니다.', { ok: '지우기', danger: true })) return; if (await cdSet(c, { status: 'deleted' })) { CANDS = CANDS.filter(x => x !== c); cdBadge(); renderCands(); } });
@@ -460,7 +462,7 @@ function anCard(p, tg){
       ${p.kj_angle ? `<div class="an-angle">💡 ${esc(p.kj_angle)}</div>` : ''}
       <div class="an-act">${p.status === 'mass' ? '<span class="an-st">🏭 양산 중</span>' : p.status === 'line' ? '<span class="an-st">✅ 생산 라인</span>' : `<label class="an-chk"><input type="checkbox" data-ansel ${sel ? 'checked' : ''}> 선택</label>
         <button class="chip sm" data-anmass>🏭 양산</button><button class="chip sm" data-anstar>${p.status === 'starred' ? '★' : '☆'}</button>
-        <button class="chip sm" data-anline="웰" title="웰니스박스 라인 아이디어로">→웰니스</button><button class="chip sm" data-anline="솔" title="솔루션즈 라인 아이디어로">→솔루션즈</button><button class="chip sm" data-anline="기타" title="롱폼/퀵릴스/캐러셀 라인 아이디어로">→롱폼</button><button class="chip sm" data-anline="중" title="중국 라인 아이디어로">→중국</button><button class="chip sm" data-anline="미" title="미국 라인 아이디어로">→미국</button><button class="chip sm cd-del" data-androp>드랍</button><button class="chip sm cd-del" data-anacc="${esc(p.handle)}" title="이 계정을 분석 대상에서 지웁니다 (그 계정 영상 전부)">@계정 삭제</button>`}</div></div></div>`;
+        <button class="chip sm" data-anline="웰" title="웰니스박스 라인 아이디어로">→웰니스</button><button class="chip sm" data-anline="솔" title="솔루션즈 라인 아이디어로">→솔루션즈</button><button class="chip sm" data-anline="기타" title="롱폼/퀵릴스/캐러셀 라인 아이디어로">→롱폼</button><button class="chip sm" data-anline="중" title="중국 라인 아이디어로">→중국</button><button class="chip sm" data-anline="미" title="미국 라인 아이디어로">→미국</button><button class="chip sm" data-ankh title="운영노하우 게시판에 쌓기">📚 노하우</button><button class="chip sm cd-del" data-androp>드랍</button><button class="chip sm cd-del" data-anacc="${esc(p.handle)}" title="이 계정을 분석 대상에서 지웁니다 (그 계정 영상 전부)">@계정 삭제</button>`}</div></div></div>`;
 }
 async function renderOpsAnal(body){
   if (!anData) { body.innerHTML = '<p class="lede">불러오는 중…</p>'; await loadAnal(); }
@@ -483,7 +485,8 @@ async function renderOpsAnal(body){
   list.sort(anSort === 'views' ? (a, b) => (b.views || 0) - (a.views || 0) : anSort === 'new' ? (a, b) => String(b.posted_at).localeCompare(String(a.posted_at)) : (a, b) => anScore(b) - anScore(a));
   const fmts = ['판정형', '검증형', '고민해결형', '추구미형', '제형·리듬형', '감성무드형'].filter(f => posts.some(p => p.hot && anF(p) === f));
   const chip = (attr, v, cur, l) => `<button class="chip sm ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(String(v))}">${esc(l)}</button>`;
-  body.innerHTML = anRegBar() + `<div class="an-head"><b>분석 대상 ${targets.length}계정</b> · 수집 ${fetched}${errs ? ` · 오류 ${errs}` : ''} · 영상 ${posts.length} · 🔥 ${posts.filter(p => p.hot).length}
+  const krT = targets.filter(t => t.market !== '미국'), krS = new Set(krT.map(t => t.handle)), krP = posts.filter(p => krS.has(p.handle));
+  body.innerHTML = `<div class="an-head">${anSeg()}<b>${krT.length}계정</b> · 수집 ${fetched}${errs ? ` · 오류 ${errs}` : ''} · 영상 ${krP.length} · 🔥 ${krP.filter(p => p.hot).length}
       <button class="chip sm" id="an-re">↻</button><button class="chip sm" id="an-addjump">＋ 계정 추가·삭제</button>${posts.some(p => p.hot && !p.ai_at) ? '<button class="chip sm" id="an-tag">🤖 AI 분류 지금</button>' : ''}</div>
     
     <div class="an-tabs">${chip('data-antab', 'week', anTab, '⭐ 이번 주 10개')}${chip('data-antab', 'hot', anTab, '🔥 추천')}${chip('data-antab', 'all', anTab, '📊 전체 영상')}${chip('data-antab', 'caro', anTab, '🖼 캐러셀')}${chip('data-antab', 'own', anTab, '📈 우리 결과')}${chip('data-antab', 'targets', anTab, '👥 계정 ' + targets.length)}</div>
@@ -521,6 +524,7 @@ async function renderOpsAnal(body){
   const upd = async (p, patch) => { const { data, error } = await sb.from('kj_tposts').update({ ...patch, decided_at: new Date().toISOString() }).eq('id', p.id).select('id'); if (error || !data?.length) { uiAlert(error ? cleanErr(error.message) : '저장 안 됨'); return false; } Object.assign(p, patch); return true; };
   ab.querySelectorAll('[data-ansel]').forEach(c => c.onchange = () => { const p = P(c); c.checked ? anSel.add(p.id) : anSel.delete(p.id); re(); });
   ab.querySelectorAll('[data-anstar]').forEach(b => b.onclick = async () => { const p = P(b); if (await upd(p, { status: p.status === 'starred' ? 'new' : 'starred' })) re(); });
+  ab.querySelectorAll('[data-ankh]').forEach(b => b.onclick = async () => { const p = P(b); b.disabled = true; const id = await khAdd({ url: p.permalink, thumb: p.thumb, video: p.video, account: '@' + p.handle, title: p.topic || '', caption: p.caption, src: 'tpost', src_id: p.id, views: p.views, likes: p.likes, comments: p.comments, ratio: p.ratio }); b.textContent = id ? '📚 넣음' : '📚 노하우'; b.disabled = !!id; });
   ab.querySelectorAll('[data-androp]').forEach(b => b.onclick = async () => { const p = P(b); if (await upd(p, { status: 'dropped' })) { anSel.delete(p.id); re(); } });
   ab.querySelectorAll('[data-anacc]').forEach(b => b.onclick = () => anDelete([b.dataset.anacc], body));
   ab.querySelectorAll('[data-anmass]').forEach(b => b.onclick = () => kjMassModal([{ post_id: P(b).id, label: '@' + P(b).handle + ' ' + (P(b).topic || '') }]));
@@ -975,103 +979,125 @@ async function renderAnOwn(ab){
       <tbody>${anOwn.map(row).join('') || '<tr><td colspan="6" style="padding:14px">아직 기록이 없습니다.</td></tr>'}</tbody></table></div>`;
 }
 
-/* ---------- 12-07 대표: 분석 대상 「🇺🇸 영어권」 ----------
-   틱톡(kj_tt_targets·kj_tt_posts, Apify 3일마다) + 영어 인스타(kj_targets 시장=미국 → kj_tposts) 중 '크게 터진 것'만:
-   그 계정 평소(중앙값) 5배 이상 & 10만 이상, 또는 100만 이상. AI(kj_en_tag.py)가 한국어 후킹·왜 터졌나·국내/미국 각도를 붙인다.
-   영양제는 국내만(여기서 숨김), 뷰티·건강일반은 국내·미국 각도 둘 다. 신사업부가 영어를 안 읽어도 되게 한국어 먼저, 원문은 접어 둠. */
+/* ---------- 12-07 대표: 분석 대상 「국내 / 영어권」 (v2 — 머리줄 안 전환 스위치, 영어권 완성본) ----------
+   영어권 = 틱톡(kj_tt_targets·kj_tt_posts, Apify 3일마다) + 영어 인스타(kj_targets 시장=미국 → kj_tposts).
+   🔥 크게 터진 것 = 그 계정 평소(중앙값) 5배 이상 & 10만 이상, 또는 100만 이상 → AI(kj_en_tag.py)가 한국어 후킹·왜 터졌나·국내/미국 각도.
+   영양제는 국내만(영어권에서 숨김). 카드: 사진(틱톡 커버는 김제조 저장소 사본) · 숫자 · 한국어 요약 · 원본 · 📚 노하우 · → 생산 라인. */
 let anEn = null, anEnTab = 'hot', anEnSj = '', anEnPf = '', anEnSort = 'views', anEnX = false;
-function anRegBar(){
-  return `<div class="an-reg">${['국내', '영어권'].map(r => `<button class="an-regb ${anReg === r ? 'on' : ''}" data-anreg="${r}">${r === '국내' ? '🇰🇷 국내' : '🇺🇸 영어권 (틱톡·영어 인스타)'}</button>`).join('')}</div>`;
+function anSegCss(){
+  if (document.getElementById('an-en-css')) return;
+  const st = document.createElement('style'); st.id = 'an-en-css';
+  st.textContent = `.an-seg{display:inline-flex;border:1px solid #d0d5db;border-radius:11px;overflow:hidden;margin-right:12px;vertical-align:middle;background:#fff}
+.an-seg button{border:0;background:#fff;padding:5px 14px;cursor:pointer;text-align:left;line-height:1.25;font:inherit;color:#333}.an-seg button+button{border-left:1px solid #d0d5db}
+.an-seg button b{display:block;font-size:14px}.an-seg button small{font-size:11px;color:#888;font-weight:400}.an-seg button.on{background:#111;color:#fff}.an-seg button.on small{color:#bbb}
+.en-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:10px}
+.en-card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.en-ph{position:relative;display:block;aspect-ratio:3/4;background:#f1f1ef;overflow:hidden}.en-ph img{width:100%;height:100%;object-fit:cover;display:block}.en-ph .pf{position:absolute;left:8px;top:8px;font-size:11.5px;font-weight:800;border-radius:6px;padding:2px 7px;background:#111;color:#fff}.en-ph .pf.ig{background:#c13584}
+.en-ph .bx{position:absolute;right:8px;top:8px;font-size:12px;font-weight:800;border-radius:999px;padding:2px 8px;background:#fff;color:#E8590C}.en-ph .noimg{display:flex;align-items:center;justify-content:center;height:100%;font-size:34px;color:#bbb}
+.en-b{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
+.en-top{font-size:12px;color:#777;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.en-sj{border:1px solid var(--line);border-radius:999px;padding:0 7px;font-size:11px;color:#555}
+.en-v{font-size:12.5px;color:#555}.en-v b{font-size:16px;color:#111}.en-v .x{color:#E8590C;font-weight:800}
+.en-hook{font-size:15px;font-weight:800;line-height:1.4;color:#111}.en-why{font-size:12.5px;color:#555;line-height:1.5}.en-cap{font-size:12.5px;color:#555;line-height:1.5}
+.en-ang{font-size:12.5px;line-height:1.5;background:#f7f7f5;border-radius:8px;padding:6px 9px}.en-ang b{font-size:11px;color:#888;display:block;font-weight:700}
+.en-b details{font-size:12px;color:#777}.en-b details p{white-space:pre-wrap;margin:4px 0 0;max-height:150px;overflow:auto}
+.en-act{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;align-items:center}.en-act a{font-size:12.5px;margin-right:4px}
+.en-acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.en-acc span{border:1px solid var(--line);border-radius:999px;padding:3px 6px 3px 11px;font-size:13px;background:#fff;display:inline-flex;gap:6px;align-items:center}.en-acc span.err{border-color:#f3b4b4}.en-acc small{color:#888}.en-acc button{border:0;background:none;cursor:pointer;color:#999}`;
+  document.head.appendChild(st);
 }
+function anSeg(){
+  anSegCss();
+  const nKr = anData ? anData.targets.filter(t => t.market !== '미국' && t.active !== false && !(typeof anIsRec === 'function' && anIsRec(t))).length : '';
+  const nEn = anEn ? anEn.tt.filter(t => t.active !== false).length + anEn.ig.filter(t => t.active !== false).length : (anData ? anData.targets.filter(t => t.market === '미국' && t.active !== false).length + '+' : '');
+  return `<span class="an-seg"><button data-anreg="국내" class="${anReg === '국내' ? 'on' : ''}"><b>국내</b><small>한국어 인스타 ${nKr}</small></button><button data-anreg="영어권" class="${anReg === '영어권' ? 'on' : ''}"><b>영어권</b><small>틱톡·영어 인스타 ${nEn}</small></button></span>`;
+}
+function anRegBar(){ return ''; }
 function anRegWire(body){
-  body.querySelectorAll('[data-anreg]').forEach(b => b.onclick = () => { anReg = b.dataset.anreg; try { localStorage.setItem('kj_anreg', anReg); } catch (e) {} renderOpsAnal(body); });
+  body.querySelectorAll('[data-anreg]').forEach(b => b.onclick = () => { if (anReg === b.dataset.anreg) return; anReg = b.dataset.anreg; try { localStorage.setItem('kj_anreg', anReg); } catch (e) {} renderOpsAnal(body); });
 }
+const anEnBig = x => ((+x.ratio || 0) >= 5 && (x.views || 0) >= 100000) || (x.views || 0) >= 1000000;
 async function loadAnEn(){
   const since = new Date(Date.now() - 90 * 864e5).toISOString();
   const [tt, tp, ig] = await Promise.all([
     sb.from('kj_tt_targets').select('*').order('followers', { ascending: false, nullsFirst: false }),
-    sb.from('kj_tt_posts').select('id,handle,url,caption,posted_at,views,likes,comments,shares,saves,ratio,hot,subject,hook_ko,why,angle_kr,angle_us,ai_at,status,content_id').eq('hot', true).gte('posted_at', since).order('views', { ascending: false }).limit(300),
-    sb.from('kj_tposts').select('id,handle,caption,permalink,posted_at,views,likes,comments,ratio,thumb,video,status,content_id,subject,hook_ko,why,en_angle_kr,angle_us,en_ai_at').not('en_ai_at', 'is', null).gte('posted_at', since).order('views', { ascending: false }).limit(300)]);
+    sb.from('kj_tt_posts').select('id,handle,url,caption,posted_at,views,likes,comments,shares,saves,ratio,hot,thumb,subject,hook_ko,why,angle_kr,angle_us,ai_at,status,content_id').gte('posted_at', since).order('views', { ascending: false }).limit(600),
+    sb.from('kj_tposts').select('id,subject,hook_ko,why,en_angle_kr,angle_us,en_ai_at').not('en_ai_at', 'is', null).gte('posted_at', since).limit(400)]);
   if (tt.error) throw tt.error;
   const usIg = (anData && anData.targets || []).filter(t => t.market === '미국');
   const igSet = new Set(usIg.filter(t => t.active !== false).map(t => t.handle));
+  const en = new Map((ig.data || []).map(r => [r.id, r]));
+  const igPosts = (anData && anData.posts || []).filter(p => igSet.has(p.handle) && (!p.posted_at || p.posted_at >= since));
   const items = [
-    ...(tp.data || []).map(p => ({ k: 'tt:' + p.id, pf: '틱톡', id: p.id, handle: p.handle, url: p.url, caption: p.caption, at: p.posted_at, views: p.views, likes: p.likes, saves: p.saves, ratio: p.ratio, subject: p.subject, hook: p.hook_ko, why: p.why, kr: p.angle_kr, us: p.angle_us, ai: !!p.ai_at, status: p.status })),
-    ...(ig.data || []).filter(p => igSet.has(p.handle)).map(p => ({ k: 'ig:' + p.id, pf: '인스타', id: p.id, handle: p.handle, url: p.permalink, caption: p.caption, at: p.posted_at, views: p.views, likes: p.likes, ratio: p.ratio, thumb: p.thumb, subject: p.subject, hook: p.hook_ko, why: p.why, kr: p.en_angle_kr, us: p.angle_us, ai: true, status: p.status }))];
+    ...(tp.data || []).map(p => ({ k: 'tt:' + p.id, pf: '틱톡', id: p.id, handle: p.handle, url: p.url, caption: p.caption, at: p.posted_at, views: p.views, likes: p.likes, comments: p.comments, saves: p.saves, ratio: p.ratio, thumb: p.thumb, big: !!p.hot, subject: p.subject, hook: p.hook_ko, why: p.why, kr: p.angle_kr, us: p.angle_us, ai: !!p.ai_at, status: p.status })),
+    ...igPosts.map(p => { const e = en.get(p.id) || {}; return { k: 'ig:' + p.id, pf: '인스타', id: p.id, handle: p.handle, url: p.permalink, caption: p.caption, at: p.posted_at, views: p.views, likes: p.likes, comments: p.comments, ratio: p.ratio, thumb: p.thumb, video: p.video,
+      big: anEnBig(p), subject: e.subject || p.subject, hook: e.hook_ko, why: e.why, kr: e.en_angle_kr, us: e.angle_us, ai: !!e.en_ai_at, status: p.status }; })];
   anEn = { tt: tt.data || [], ig: usIg, items };
 }
-function anEnCss(){
-  if (document.getElementById('an-en-css')) return;
-  const st = document.createElement('style'); st.id = 'an-en-css';
-  st.textContent = `.an-reg{display:flex;gap:6px;margin:0 0 10px}.an-regb{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px;font-size:14px;font-weight:700;cursor:pointer;color:#444}.an-regb.on{background:#111;color:#fff;border-color:#111}
-.en-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:10px}
-.en-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
-.en-top{display:flex;gap:6px;align-items:center;font-size:12.5px;color:#666;flex-wrap:wrap}.en-pf{font-weight:800;border-radius:6px;padding:1px 6px;font-size:11.5px}.en-pf.tt{background:#111;color:#fff}.en-pf.ig{background:#fce7f3;color:#9d174d}
-.en-sj{border:1px solid var(--line);border-radius:999px;padding:0 7px;font-size:11.5px}
-.en-v{font-size:13px;color:#444}.en-v b{font-size:17px;color:#111}.en-v .x{color:#E8590C;font-weight:800}
-.en-hook{font-size:15.5px;font-weight:800;line-height:1.4;color:#111}.en-why{font-size:13px;color:#555;line-height:1.5}
-.en-ang{font-size:13px;line-height:1.5;background:#f7f7f5;border-radius:8px;padding:6px 9px}.en-ang b{font-size:11.5px;color:#888;display:block}
-.en-card details{font-size:12px;color:#777}.en-card details p{white-space:pre-wrap;margin:4px 0 0;max-height:160px;overflow:auto}
-.en-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}.en-act a{font-size:12.5px}
-.en-th{width:100%;aspect-ratio:9/12;object-fit:cover;border-radius:10px;background:#eee;max-height:220px}
-.en-acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.en-acc span{border:1px solid var(--line);border-radius:999px;padding:3px 6px 3px 11px;font-size:13px;background:#fff;display:inline-flex;gap:6px;align-items:center}.en-acc span.err{border-color:#f3b4b4}.en-acc small{color:#888}.en-acc button{border:0;background:none;cursor:pointer;color:#999}`;
-  document.head.appendChild(st);
-}
 async function renderAnEn(body){
-  anEnCss();
-  if (!anEn) { body.innerHTML = anRegBar() + '<p class="lede">불러오는 중…</p>'; anRegWire(body); try { await loadAnEn(); } catch (e) { body.innerHTML = anRegBar() + '<p class="lede">불러오지 못했습니다: ' + esc(cleanErr(e.message)) + '</p>'; anRegWire(body); return; } }
+  anSegCss();
+  if (!anEn) { body.innerHTML = `<div class="an-head">${anSeg()}불러오는 중…</div>`; anRegWire(body); try { await loadAnEn(); } catch (e) { body.innerHTML = `<div class="an-head">${anSeg()}불러오지 못했습니다: ${esc(cleanErr(e.message))}</div>`; anRegWire(body); return; } }
   const chip = (attr, v, cur, l) => `<button class="chip sm ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(String(v))}">${esc(l)}</button>`;
-  const all = anEn.items.filter(x => x.subject !== '영양제');   // 대표: 영양제는 국내만
-  let L = all.filter(x => (anEnX ? x.subject === '제외' : x.subject !== '제외') && (!anEnSj || x.subject === anEnSj) && (!anEnPf || x.pf === anEnPf));
-  L.sort(anEnSort === 'new' ? (a, b) => String(b.at).localeCompare(String(a.at)) : anEnSort === 'x' ? (a, b) => (+b.ratio || 0) - (+a.ratio || 0) : (a, b) => (b.views || 0) - (a.views || 0));
+  const vis = anEn.items.filter(x => x.subject !== '영양제');   // 대표: 영양제는 국내만
+  const bigs = vis.filter(x => x.big && x.subject !== '제외');
   const lastF = anEn.tt.map(t => t.last_fetch).filter(Boolean).sort().pop();
   const nAcc = anEn.tt.filter(t => t.active !== false).length + anEn.ig.filter(t => t.active !== false).length;
-  body.innerHTML = anRegBar() + `<div class="an-head"><b>🇺🇸 영어권 ${nAcc}계정</b> · 틱톡 ${anEn.tt.length} · 영어 인스타 ${anEn.ig.length} · 크게 터진 영상 ${all.filter(x => x.subject !== '제외').length}${lastF ? ' · 틱톡 수집 ' + (new Date(lastF).getMonth() + 1) + '/' + new Date(lastF).getDate() : ''} <button class="chip sm" id="en-re">↻</button></div>
-    <div class="an-tabs">${chip('data-enantab', 'hot', anEnTab, '🔥 크게 터진 것')}${chip('data-enantab', 'acc', anEnTab, '👥 계정 ' + nAcc)}</div><div id="en-body"></div>`;
+  body.innerHTML = `<div class="an-head">${anSeg()}<b>${nAcc}계정</b> · 틱톡 ${anEn.tt.length} · 영어 인스타 ${anEn.ig.length} · 영상 ${vis.length} · 🔥 ${bigs.length}${lastF ? ' · 틱톡 수집 ' + (new Date(lastF).getMonth() + 1) + '/' + new Date(lastF).getDate() : ''}
+      <button class="chip sm" id="en-re">↻</button><button class="chip sm" id="en-accjump">＋ 계정 추가·삭제</button></div>
+    <div class="an-tabs">${chip('data-enantab', 'hot', anEnTab, '🔥 크게 터진 것 ' + bigs.length)}${chip('data-enantab', 'all', anEnTab, '📊 전체 영상')}${chip('data-enantab', 'acc', anEnTab, '👥 계정 ' + nAcc)}</div><div id="en-body"></div>`;
   anRegWire(body);
   body.querySelector('#en-re').onclick = () => { anEn = null; renderAnEn(body); };
+  body.querySelector('#en-accjump').onclick = () => { anEnTab = 'acc'; renderAnEn(body); };
   body.querySelectorAll('[data-enantab]').forEach(b => b.onclick = () => { anEnTab = b.dataset.enantab; renderAnEn(body); });
   const eb = body.querySelector('#en-body');
   if (anEnTab === 'acc') return renderAnEnAcc(eb, body);
+  const hot = anEnTab === 'hot';
+  let L = (hot ? vis.filter(x => x.big) : vis).filter(x => (hot ? (anEnX ? x.subject === '제외' : x.subject !== '제외') : true) && (!anEnSj || x.subject === anEnSj) && (!anEnPf || x.pf === anEnPf));
+  L.sort(anEnSort === 'new' ? (a, b) => String(b.at).localeCompare(String(a.at)) : anEnSort === 'x' ? (a, b) => (+b.ratio || 0) - (+a.ratio || 0) : (a, b) => (b.views || 0) - (a.views || 0));
+  L = L.slice(0, 200);
   const dd = s => s ? (new Date(s).getMonth() + 1) + '/' + new Date(s).getDate() : '';
-  eb.innerHTML = `<div class="an-filters"><span>주제</span>${chip('data-ensj', '', anEnSj, '전체')}${chip('data-ensj', '뷰티', anEnSj, '뷰티')}${chip('data-ensj', '건강일반', anEnSj, '건강일반')}
-      <span>플랫폼</span>${chip('data-enpf', '', anEnPf, '전체')}${chip('data-enpf', '틱톡', anEnPf, '틱톡')}${chip('data-enpf', '인스타', anEnPf, '인스타')}
+  eb.innerHTML = `<div class="an-filters"><span>플랫폼</span>${chip('data-enpf', '', anEnPf, '전체')}${chip('data-enpf', '틱톡', anEnPf, '틱톡')}${chip('data-enpf', '인스타', anEnPf, '인스타')}
+      <span>주제</span>${chip('data-ensj', '', anEnSj, '전체')}${chip('data-ensj', '뷰티', anEnSj, '뷰티')}${chip('data-ensj', '건강일반', anEnSj, '건강일반')}
       <span>정렬</span>${chip('data-ensort', 'views', anEnSort, '조회수')}${chip('data-ensort', 'x', anEnSort, '평소 대비')}${chip('data-ensort', 'new', anEnSort, '최신')}
-      ${chip('data-enx', anEnX ? '1' : '0', '1', anEnX ? '↩ 돌아가기' : '제외된 것 ' + all.filter(x => x.subject === '제외').length)}</div>
-    <p class="an-note">최근 90일 · 그 계정 평소(최근 영상 중앙값)의 <b>5배 이상이면서 10만 이상</b>, 또는 <b>100만 이상</b>만 모았습니다. 영양제는 국내 화면에서만 봅니다. 제외 = 일상·유머처럼 김제조가 가져갈 게 없는 것.</p>
-    <div class="en-grid">${L.map(x => `<div class="en-card" data-enk="${esc(x.k)}">
-      ${x.thumb ? `<img class="en-th" src="${esc(x.thumb)}" loading="lazy" alt="">` : ''}
-      <div class="en-top"><span class="en-pf ${x.pf === '틱톡' ? 'tt' : 'ig'}">${x.pf}</span>@${esc(x.handle)}${x.at ? ' · ' + dd(x.at) : ''}${x.subject ? ' <span class="en-sj">' + esc(x.subject) + '</span>' : ''}</div>
-      <div class="en-v"><b>${opsN(x.views)}</b> 조회${x.ratio ? ' · <span class="x">평소의 ' + Number(x.ratio).toFixed(0) + '배</span>' : ''}${x.likes ? ' · 좋아요 ' + opsN(x.likes) : ''}${x.saves ? ' · 저장 ' + opsN(x.saves) : ''}</div>
-      ${x.hook ? `<div class="en-hook">“${esc(x.hook)}”</div>` : '<div class="en-why">AI 요약 대기 중(다음 수집 때 붙습니다)</div>'}
+      ${hot ? chip('data-enx', '1', anEnX ? '1' : '0', anEnX ? '↩ 돌아가기' : '제외된 것 ' + vis.filter(x => x.big && x.subject === '제외').length) : ''}</div>
+    <p class="an-note">${hot ? '최근 90일 · 그 계정 평소(최근 영상 중앙값)의 <b>5배 이상이면서 10만 이상</b>, 또는 <b>100만 이상</b>만. 한국어 요약은 AI가 붙입니다. 영양제는 국내 화면에서만, 제외 = 일상·유머처럼 가져갈 게 없는 것.' : '최근 90일 수집된 영어권 영상 전체(조회순). 한국어 요약은 크게 터진 영상에만 붙습니다.'}</p>
+    <div class="en-grid">${L.map(x => {
+      const xx = x.ratio ? Number(x.ratio) : 0;
+      return `<div class="en-card" data-enk="${esc(x.k)}">
+      <a class="en-ph" href="${esc(x.url || '#')}" target="_blank" rel="noopener">${x.thumb ? `<img src="${esc(x.thumb)}" loading="lazy" alt="">` : '<div class="noimg">🎬</div>'}<span class="pf ${x.pf === '인스타' ? 'ig' : ''}">${x.pf}</span>${x.big ? '<span class="bx">🔥 ' + (xx ? xx.toFixed(0) + '배' : '') + '</span>' : ''}</a>
+      <div class="en-b"><div class="en-top">@${esc(x.handle)}${x.at ? ' · ' + dd(x.at) : ''}${x.subject && x.subject !== '제외' ? ' <span class="en-sj">' + esc(x.subject) + '</span>' : ''}</div>
+      <div class="en-v"><b>${opsN(x.views)}</b> 조회${xx ? ' · <span class="x">평소의 ' + (xx >= 10 ? xx.toFixed(0) : xx.toFixed(1)) + '배</span>' : ''}${x.likes ? ' · ❤ ' + opsN(x.likes) : ''}${x.comments ? ' · 💬 ' + opsN(x.comments) : ''}${x.saves ? ' · 저장 ' + opsN(x.saves) : ''}</div>
+      ${x.hook ? `<div class="en-hook">“${esc(x.hook)}”</div>` : `<div class="en-cap">${esc((x.caption || '').replace(/#\S+/g, '').trim().slice(0, 120) || '(설명 없음)')}</div>`}
       ${x.why ? `<div class="en-why">왜 터졌나 · ${esc(x.why)}</div>` : ''}
-      ${x.kr ? `<div class="en-ang"><b>🇰🇷 김제조 메인이 한다면</b>${esc(x.kr)}</div>` : ''}
-      ${x.us ? `<div class="en-ang"><b>🇺🇸 미국 틱톡이 한다면</b>${esc(x.us)}</div>` : ''}
-      ${x.caption ? `<details><summary>영어 원문</summary><p>${esc(x.caption)}</p></details>` : ''}
-      <div class="en-act"><a href="${esc(x.url || '')}" target="_blank" rel="noopener">▶ 원본 보기</a>
-        ${x.status === 'line' ? '<span class="an-st">✅ 생산 라인</span>' : `${x.kr ? '<button class="chip sm" data-enline="솔">→ 국내(솔루션즈)</button>' : ''}${x.us ? '<button class="chip sm" data-enline="미">→ 미국 라인</button>' : ''}`}</div></div>`).join('') || '<p class="lede">조건에 맞는 영상이 없습니다.</p>'}</div>`;
+      ${x.kr ? `<div class="en-ang"><b>김제조 메인(한국)이 한다면</b>${esc(x.kr)}</div>` : ''}
+      ${x.us ? `<div class="en-ang"><b>미국 틱톡이 한다면</b>${esc(x.us)}</div>` : ''}
+      ${x.hook && x.caption ? `<details><summary>영어 원문</summary><p>${esc(x.caption)}</p></details>` : ''}
+      <div class="en-act"><a href="${esc(x.url || '')}" target="_blank" rel="noopener">▶ 원본</a><button class="chip sm" data-enkh>📚 노하우</button>
+        ${x.status === 'line' ? '<span class="an-st">✅ 생산 라인</span>' : `<button class="chip sm" data-enline="웰">→웰니스</button><button class="chip sm" data-enline="솔">→솔루션즈</button><button class="chip sm" data-enline="기타">→롱폼</button>${x.subject !== '영양제' ? '<button class="chip sm" data-enline="미">→미국</button>' : ''}`}</div></div></div>`; }).join('') || '<p class="lede">조건에 맞는 영상이 없습니다.</p>'}</div>`;
   eb.querySelectorAll('[data-ensj]').forEach(b => b.onclick = () => { anEnSj = b.dataset.ensj; renderAnEn(body); });
   eb.querySelectorAll('[data-enpf]').forEach(b => b.onclick = () => { anEnPf = b.dataset.enpf; renderAnEn(body); });
   eb.querySelectorAll('[data-ensort]').forEach(b => b.onclick = () => { anEnSort = b.dataset.ensort; renderAnEn(body); });
   eb.querySelectorAll('[data-enx]').forEach(b => b.onclick = () => { anEnX = !anEnX; renderAnEn(body); });
+  const X = el => anEn.items.find(i => i.k === el.closest('.en-card').dataset.enk);
+  eb.querySelectorAll('[data-enkh]').forEach(b => b.onclick = async () => { const x = X(b); b.disabled = true;
+    const id = await khAdd({ url: x.url, thumb: x.thumb, video: x.video, account: '@' + x.handle + ' (' + x.pf + ')', title: x.hook || '', caption: x.caption, src: x.pf === '틱톡' ? 'tt' : 'tpost', src_id: x.id, views: x.views, likes: x.likes, comments: x.comments, ratio: x.ratio, note: x.why ? '왜 터졌나: ' + x.why : null });
+    b.textContent = id ? '📚 넣음' : '📚 노하우'; b.disabled = !!id; });
   eb.querySelectorAll('[data-enline]').forEach(b => b.onclick = async () => {
-    const card = b.closest('.en-card'); const x = anEn.items.find(i => i.k === card.dataset.enk); if (!x) return;
-    const team = b.dataset.enline; card.querySelectorAll('button').forEach(e => e.disabled = true);
-    const idea = team === '미' ? x.us : x.kr;
-    const { data, error } = await sb.from('contents').insert({ title: String(idea || x.hook || ('@' + x.handle)).slice(0, 60), stage: IDEA, team_tag: team, reference_url: x.url || null,
-      next_action: `🇺🇸 영어권 ${x.pf} @${x.handle} (조회 ${opsN(x.views)}, 평소의 ${Number(x.ratio || 0).toFixed(0)}배)에서 넘어옴 · 원본 후킹: ${x.hook || ''} · 왜 터졌나: ${x.why || ''}`.slice(0, 500) }).select('id').single();
-    if (error) { card.querySelectorAll('button').forEach(e => e.disabled = false); return uiAlert(cleanErr(error.message)); }
+    const x = X(b); if (!x) return; const card = b.closest('.en-card');
+    const team = b.dataset.enline; card.querySelectorAll('[data-enline]').forEach(e => e.disabled = true);
+    const idea = team === '미' ? (x.us || x.hook) : (x.kr || x.hook);
+    const { data, error } = await sb.from('contents').insert({ title: String(idea || (x.caption || '').split('\n')[0] || ('@' + x.handle)).replace(/\s+/g, ' ').slice(0, 60), stage: IDEA, team_tag: team, reference_url: x.url || null, ref_thumb: x.thumb || null, ref_video: x.video || null,
+      next_action: `영어권 ${x.pf} @${x.handle} (조회 ${opsN(x.views)}${x.ratio ? ', 평소의 ' + Number(x.ratio).toFixed(0) + '배' : ''})에서 넘어옴${x.hook ? ' · 원본 후킹: ' + x.hook : ''}${x.why ? ' · 왜 터졌나: ' + x.why : ''}`.slice(0, 500) }).select('id').single();
+    if (error) { card.querySelectorAll('[data-enline]').forEach(e => e.disabled = false); return uiAlert(cleanErr(error.message)); }
     await sb.from(x.pf === '틱톡' ? 'kj_tt_posts' : 'kj_tposts').update({ status: 'line', content_id: data.id }).eq('id', x.id);
     x.status = 'line'; poToast(`생산 라인(${TEAM_LABEL[team] || team}) 아이디어로 넘겼습니다.`); renderAnEn(body);
   });
 }
 function renderAnEnAcc(eb, body){
   const dd = s => s ? (new Date(s).getMonth() + 1) + '/' + new Date(s).getDate() : '';
-  eb.innerHTML = `<p class="an-note">틱톡 계정은 AI 컴퓨터가 3일마다 최근 영상 10개씩 읽습니다(Apify, 미국 기준). 크게 터진 것만 🔥 화면에 올라옵니다.</p>
-    <b style="font-size:14px">🎵 틱톡 ${anEn.tt.length}</b>
+  eb.innerHTML = `<p class="an-note">틱톡 계정은 AI 컴퓨터가 3일마다 최근 영상 10개씩 읽습니다(Apify, 미국 기준). 영어 인스타 계정은 국내 › 👥 계정에서 시장을 '미국'으로 두면 여기로 옵니다.</p>
+    <b style="font-size:14px">틱톡 ${anEn.tt.length}</b>
     <div class="en-acc">${anEn.tt.map(t => `<span class="${t.fetch_error ? 'err' : ''}" title="${esc((t.name || '') + (t.fetch_error ? ' · 수집 실패: ' + t.fetch_error : '') + (t.last_fetch ? ' · 수집 ' + dd(t.last_fetch) : ''))}"><a href="https://www.tiktok.com/@${esc(t.handle)}" target="_blank" rel="noopener">@${esc(t.handle)}</a>${t.followers ? ' <small>' + opsN(t.followers) + '</small>' : ''}${t.fetch_error ? ' ⚠' : ''}<button data-entdel="${esc(t.handle)}" title="빼기">✕</button></span>`).join('')}</div>
-    <div class="tt-acc" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><input id="en-h" placeholder="틱톡 아이디 또는 링크 (여러 개는 쉼표)" style="flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--line);border-radius:8px"><button class="btn sm" id="en-hadd">+ 틱톡 계정 추가</button></div>
-    <div style="margin-top:18px"><b style="font-size:14px">📷 영어 인스타 ${anEn.ig.length}</b> <span class="lede" style="font-size:12.5px">추가·빼기·시장 변경은 🇰🇷 국내 › 👥 계정에서(시장 = 미국)</span></div>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><input id="en-h" placeholder="틱톡 아이디 또는 링크 (여러 개는 쉼표)" style="flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit"><button class="btn sm" id="en-hadd">＋ 틱톡 계정 추가</button></div>
+    <div style="margin-top:18px"><b style="font-size:14px">영어 인스타 ${anEn.ig.length}</b></div>
     <div class="en-acc">${anEn.ig.map(t => `<span><a href="https://www.instagram.com/${esc(t.handle)}/" target="_blank" rel="noopener">@${esc(t.handle)}</a>${t.followers ? ' <small>' + opsN(t.followers) + '</small>' : ''}${t.active === false ? ' <small>(꺼짐)</small>' : ''}</span>`).join('')}</div>`;
   const add = async () => {
     const hs = [...new Set(String(eb.querySelector('#en-h').value).split(/[\s,·]+/).map(x => x.trim().replace(/^https?:\/\//, '').replace(/.*tiktok\.com\//, '').replace(/^@/, '').replace(/[/?#].*$/, '').toLowerCase()).filter(x => /^[a-z0-9._]{2,30}$/.test(x)))];
