@@ -221,7 +221,7 @@ $$('nav button').forEach(b => b.onclick = async () => {
   }
   $$('nav button').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
-  ['board','schedule','insight','posts','todo','meetings','review','video','drops','formats','push','cands','team','settings'].forEach(v =>
+  ['board','schedule','insight','posts','todo','meetings','review','video','drops','formats','push','cands','knowhow','team','settings'].forEach(v =>
     $('#view-' + v).classList.toggle('hide', v !== b.dataset.view));
   navSync(b.dataset.view);
   try { localStorage.setItem('kj_lastview', b.dataset.view); } catch (e) {}   // v106
@@ -291,7 +291,7 @@ function restoreLastView(){
   if (!b || b.classList.contains('hide')) return;
   $$('nav button').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
-  ['board','schedule','insight','posts','todo','meetings','review','video','drops','formats','push','cands','team','settings']
+  ['board','schedule','insight','posts','todo','meetings','review','video','drops','formats','push','cands','knowhow','team','settings']
     .forEach(x => $('#view-' + x).classList.toggle('hide', x !== v));
   navSync(v, true);
 }
