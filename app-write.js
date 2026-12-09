@@ -1,4 +1,5 @@
 'use strict';
+// 12-09 v108 글쓰기 그림 자유 배치
 // 김제조 웍스 — 글쓰기  (v88에서 index.html 에서 분리)
 /* --- 안전하게 표시하기 (스크립트 제거) --- */
 function cleanHTML(html){
@@ -23,10 +24,18 @@ function cleanHTML(html){
       // 외부에서 딸려온 잡다한 속성 정리
       if (nm === 'class' && /notion|css-|Mso/i.test(a.value)) n.removeAttribute(a.name);
       if (nm.startsWith('data-') && !['data-ph','data-p'].includes(nm)) n.removeAttribute(a.name);
+      if (nm === 'contenteditable' || nm === 'draggable') { n.removeAttribute(a.name); return; }
+      if (n.tagName === 'FIGURE' && nm === 'style') {   // 12-09 그림 너비만 남긴다
+        const m = /width:\s*(\d{1,3})%/.exec(a.value);
+        if (m) n.setAttribute('style', 'width:' + m[1] + '%'); else n.removeAttribute('style');
+        return;
+      }
       if (['id','lang','dir','role','style','width','height','align'].includes(nm)
           && n.tagName !== 'IMG') n.removeAttribute(a.name);
     });
   });
+
+  box.querySelectorAll('.po-sel').forEach(n => n.classList.remove('po-sel'));
 
   // 내용 없는 껍데기 태그 정리 (빈 span, 빈 div 등)
   for (let pass = 0; pass < 3; pass++) {
@@ -221,7 +230,7 @@ function openPost(p){
 
   const body = `
     <h2>${isNew ? '새 글' : '글 편집'}</h2>
-    <div class="sub">본문에서 <b>/</b> 를 치면 블록 메뉴가 열립니다. 이미지는 Ctrl+V 로 붙여넣습니다.</div>
+    <div class="sub">본문에서 <b>/</b> 를 치면 블록 메뉴가 열립니다. 이미지는 끌어다 놓거나 Ctrl+V. 그림을 누르면 크기·위치·나란히·설명을 바꿉니다.</div>
     <div id="dr-msg"></div>
 
     <input id="po-title" class="po-title-in" placeholder="제목을 입력하세요" value="${esc(d.title)}">
@@ -424,47 +433,339 @@ function wireEditor(sel, msg){
 
   function insertHTML(html){ ed.focus(); document.execCommand('insertHTML', false, html); }
 
-  // 이미지 업로드
+  // ===== 이미지 — 12-09 자유 배치 (크기·위치·나란히·설명·끌어서 옮기기) =====
+  let lastRange = null;
+  const saveRange = () => {
+    const s = window.getSelection();
+    if (s.rangeCount && ed.contains(s.anchorNode)) lastRange = s.getRangeAt(0).cloneRange();
+  };
+  ['keyup', 'mouseup', 'input'].forEach(ev => ed.addEventListener(ev, saveRange));
+
+  // 큰 사진은 올리기 전에 줄인다 (폰 사진 10MB → 1MB 안팎)
+  async function shrink(file){
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1.5 * 1024 * 1024) return file;
+    try {
+      const bmp = await createImageBitmap(file);
+      const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const type = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
+      const b = await new Promise(r => c.toBlob(r, type, 0.86));
+      if (!b || b.size >= file.size) return file;
+      return new File([b], file.name.replace(/\.\w+$/, '') + (type === 'image/webp' ? '.webp' : '.jpg'), { type });
+    } catch { return file; }
+  }
+
   async function upload(file){
+    file = await shrink(file);
     if (file.size > 10 * 1024 * 1024) { msg(`${file.name} 은 10MB를 넘습니다.`); return null; }
-    const path = `${Date.now()}_${Math.random().toString(36).slice(2,8)}_${file.name.replace(/[^\w.-]/g,'_')}`;
+    const path = `${Date.now()}_${Math.random().toString(36).slice(2,8)}_${(file.name || 'img.png').replace(/[^\w.-]/g,'_')}`;
     const { error } = await sb.storage.from('post-images').upload(path, file);
     if (error) { msg('이미지 업로드 실패: ' + cleanErr(error.message)); return null; }
     const { data } = sb.storage.from('post-images').getPublicUrl(path);
     return data.publicUrl;
   }
 
-  function pickImage(){
+  const figHTML = url => `<figure class="po-fig po-c" style="width:100%"><img src="${url}" alt=""></figure>`;
+
+  // 여러 장을 한 번에: 2~3장이면 나란히, 4장 이상이면 두 장씩 줄을 맞춘다
+  function groupHTML(urls, side){
+    if (!side || urls.length < 2) return urls.map(figHTML).join('') + '<p><br></p>';
+    const out = [];
+    const per = urls.length <= 3 ? urls.length : 2;
+    for (let i = 0; i < urls.length; i += per) {
+      const g = urls.slice(i, i + per);
+      out.push(g.length > 1 ? `<div class="po-row">${g.map(figHTML).join('')}</div>` : figHTML(g[0]));
+    }
+    return out.join('') + '<p><br></p>';
+  }
+
+  function placeAt(range){
+    ed.focus();
+    const s = window.getSelection(); s.removeAllRanges();
+    if (range && ed.contains(range.startContainer)) s.addRange(range);
+    else { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); s.addRange(r); }
+  }
+
+  // 커서가 있던 문단 바로 뒤에 넣는다 (빈 줄이면 그 자리를 바꾼다, 그림 위면 그 그림 뒤)
+  function insertBlocks(range, html){
+    const tmp = document.createElement('div'); tmp.innerHTML = html;
+    const nodes = [...tmp.childNodes];
+    let blk = range && ed.contains(range.startContainer) ? range.startContainer : null;
+    while (blk && blk.parentNode !== ed) blk = blk.parentNode;
+    if (!blk) { nodes.forEach(n => ed.appendChild(n)); return; }
+    if (blk.nodeType === 1 && blk.tagName === 'P' && !blk.textContent.trim() && !blk.querySelector('img')) {
+      blk.replaceWith(...nodes);
+    } else {
+      blk.after(...nodes);
+    }
+  }
+
+  async function insertFiles(files, range, side){
+    files = files.filter(f => f && f.type.startsWith('image/'));
+    if (!files.length) return;
+    const urls = [];
+    for (let i = 0; i < files.length; i++) {
+      msg(`이미지 올리는 중… (${i + 1}/${files.length})`, 'ok');
+      const u = await upload(files[i]); if (u) urls.push(u);
+    }
+    if (!urls.length) return;
+    insertBlocks(range, groupHTML(urls, side));
+    tidyFigures();
+    msg(urls.length > 1 && side ? `이미지 ${urls.length}장을 나란히 넣었습니다. 그림을 누르면 크기·위치를 바꿀 수 있습니다.`
+                               : '이미지를 넣었습니다. 그림을 누르면 크기·위치를 바꿀 수 있습니다.', 'ok');
+  }
+
+  function pickImage(side){
+    saveRange();
+    const range = lastRange;
     const inp = document.createElement('input');
     inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
-    inp.onchange = async () => {
-      for (const f of [...inp.files]) {
-        msg(`${f.name} 올리는 중…`, 'ok');
-        const url = await upload(f);
-        if (url) insertHTML(`<img src="${url}" alt=""><p><br></p>`);
-      }
-      msg('이미지를 넣었습니다.', 'ok');
-    };
+    inp.onchange = () => insertFiles([...inp.files], range, side !== false);
     inp.click();
   }
 
-  // 붙여넣기 — 이미지는 업로드, 글자는 서식 없이
-  ed.addEventListener('paste', async e => {
-    const items = [...(e.clipboardData?.items || [])];
-    const img = items.find(i => i.type.startsWith('image/'));
-    if (img) {
-      e.preventDefault();
-      const f = img.getAsFile();
-      if (!f) return;
-      msg('이미지 올리는 중…', 'ok');
-      const url = await upload(f);
-      if (url) insertHTML(`<img src="${url}" alt=""><p><br></p>`);
-      else msg('이미지를 올리지 못했습니다.');
+  // 예전 글의 맨 그림, 붙여넣기로 들어온 그림을 모두 figure 로 감싼다
+  function tidyFigures(){
+    ed.querySelectorAll('img').forEach(img => {
+      if (img.closest('figure')) return;
+      const fig = document.createElement('figure');
+      fig.className = 'po-fig po-c'; fig.style.width = img.style.width || '100%';
+      img.style.width = ''; img.removeAttribute('width'); img.removeAttribute('height');
+      const host = img.parentElement;
+      if (host !== ed && host.tagName === 'P' && !host.textContent.trim() && host.querySelectorAll('img').length === 1) {
+        host.replaceWith(fig);
+      } else {
+        img.replaceWith(fig);
+      }
+      fig.appendChild(img);
+    });
+    ed.querySelectorAll('figure').forEach(f => { f.setAttribute('contenteditable', 'false'); f.setAttribute('draggable', 'true'); });
+    ed.querySelectorAll('figcaption').forEach(c => c.setAttribute('contenteditable', 'true'));
+    ed.querySelectorAll('.po-row').forEach(r => { if (!r.querySelector('figure')) r.remove(); });
+  }
+
+  // --- 그림 선택 · 도구 막대 ---
+  let selFig = null;
+  const bar = document.createElement('div');
+  bar.id = 'po-imgbar';
+  bar.innerHTML = `
+    <span class="ib-g"><button data-w="25">25%</button><button data-w="50">50%</button><button data-w="75">75%</button><button data-w="100">100%</button></span>
+    <span class="ib-g"><button data-al="l" title="왼쪽에 두고 글을 오른쪽에">◧ 글옆</button><button data-al="c" title="가운데">▣ 가운데</button><button data-al="r" title="오른쪽에 두고 글을 왼쪽에">글옆 ◨</button></span>
+    <span class="ib-g"><button data-x="pair" title="바로 아래 그림과 나란히">⇆ 나란히</button><button data-x="unpair" title="나란히 풀기">풀기</button></span>
+    <span class="ib-g"><button data-x="cap">설명</button><button data-x="up" title="위로">↑</button><button data-x="down" title="아래로">↓</button><button data-x="cover" title="대표 이미지로">대표</button><button data-x="del" class="ib-del">삭제</button></span>`;
+  const grip = document.createElement('div');
+  grip.id = 'po-imggrip'; grip.title = '끌어서 크기 조절';
+  document.body.appendChild(bar); document.body.appendChild(grip);
+
+  function hideBar(){ bar.style.display = 'none'; grip.style.display = 'none';
+    if (selFig) selFig.classList.remove('po-sel'); selFig = null; }
+  function placeBar(){
+    if (!selFig || !document.body.contains(selFig)) return hideBar();
+    const r = selFig.getBoundingClientRect();
+    bar.style.display = 'flex';
+    const bw = bar.offsetWidth;
+    bar.style.left = Math.max(8, Math.min(window.innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
+    const bh = bar.offsetHeight;   // 그림이 화면보다 커도 막대는 화면 안에
+    let top = r.top > bh + 16 ? r.top - bh - 8 : r.bottom + 8;
+    if (top > window.innerHeight - bh - 8 || top < 8) top = Math.max(8, Math.min(window.innerHeight - bh - 8, r.top + 8));
+    bar.style.top = top + 'px';
+    const inRow = !!selFig.closest('.po-row');
+    grip.style.display = inRow ? 'none' : 'block';
+    grip.style.left = (r.right - 9) + 'px'; grip.style.top = (r.bottom - 9) + 'px';
+    bar.querySelector('[data-x="unpair"]').style.display = inRow ? '' : 'none';
+    bar.querySelector('[data-x="pair"]').style.display = inRow ? 'none' : '';
+    bar.querySelectorAll('[data-w],[data-al]').forEach(b => b.disabled = inRow);
+  }
+  function selectFig(f){
+    if (selFig) selFig.classList.remove('po-sel');
+    selFig = f; f.classList.add('po-sel'); placeBar();
+  }
+  ed.addEventListener('click', e => {
+    const f = e.target.closest && e.target.closest('figure');
+    if (f && ed.contains(f) && e.target.tagName !== 'FIGCAPTION') { e.preventDefault(); selectFig(f); }
+    else hideBar();
+  });
+  document.addEventListener('mousedown', e => {
+    if (!selFig) return;
+    if (bar.contains(e.target) || grip.contains(e.target) || selFig.contains(e.target)) return;
+    hideBar();
+  }, true);
+  window.addEventListener('scroll', () => selFig && placeBar(), true);
+  window.addEventListener('resize', () => selFig && placeBar());
+
+  const nextFig = (el, dir) => {
+    let n = dir > 0 ? el.nextElementSibling : el.previousElementSibling;
+    while (n && n.tagName === 'P' && !n.textContent.trim() && !n.querySelector('img')) n = dir > 0 ? n.nextElementSibling : n.previousElementSibling;
+    return n;
+  };
+  const unwrapRow = row => {
+    const figs = [...row.querySelectorAll(':scope > figure')];
+    figs.forEach(f => { f.style.width = '100%'; f.className = 'po-fig po-c'; row.before(f); });
+    row.remove();
+  };
+
+  bar.addEventListener('mousedown', e => e.preventDefault());
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !selFig) return;
+    const f = selFig, row = f.closest('.po-row');
+    if (b.dataset.w) { f.style.width = b.dataset.w + '%'; if (b.dataset.w === '100') f.className = 'po-fig po-c po-sel'; }
+    if (b.dataset.al) {
+      f.classList.remove('po-l', 'po-c', 'po-r'); f.classList.add('po-' + b.dataset.al);
+      if (b.dataset.al !== 'c' && parseInt(f.style.width) > 60) f.style.width = '45%';
+    }
+    if (b.dataset.x === 'pair') {
+      const n = nextFig(f, 1);
+      if (n && (n.tagName === 'FIGURE' || n.classList.contains('po-row'))) {
+        let r = n.classList.contains('po-row') ? n : null;
+        if (!r) { r = document.createElement('div'); r.className = 'po-row'; n.before(r); r.appendChild(n); }
+        r.prepend(f);
+        r.querySelectorAll('figure').forEach(x => { x.style.width = ''; x.classList.remove('po-l', 'po-r'); });
+      } else { msg('바로 아래에 그림이 없습니다. 나란히 놓을 그림을 이 그림 바로 아래에 두세요.'); }
+    }
+    if (b.dataset.x === 'unpair' && row) unwrapRow(row);
+    if (b.dataset.x === 'cap') {
+      let c = f.querySelector('figcaption');
+      if (!c) { c = document.createElement('figcaption'); c.setAttribute('contenteditable', 'true'); c.textContent = '설명을 입력하세요'; f.appendChild(c); }
+      hideBar(); c.focus();
+      const r = document.createRange(); r.selectNodeContents(c);
+      const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
       return;
     }
-    const html = e.clipboardData?.getData('text/html');
-    if (html) { e.preventDefault(); insertHTML(cleanPaste(html)); }
+    if (b.dataset.x === 'up' || b.dataset.x === 'down') {
+      const unit = row && row.querySelectorAll('figure').length > 1 ? f : (row || f);
+      const dir = b.dataset.x === 'up' ? -1 : 1;
+      if (row && unit === f) {           // 나란히 줄 안에서는 좌우 순서를 바꾼다
+        const sib = dir < 0 ? f.previousElementSibling : f.nextElementSibling;
+        if (sib) dir < 0 ? sib.before(f) : sib.after(f);
+      } else {
+        const sib = dir < 0 ? unit.previousElementSibling : unit.nextElementSibling;
+        if (sib) dir < 0 ? sib.before(unit) : sib.after(unit);
+      }
+    }
+    if (b.dataset.x === 'cover') {
+      const src = f.querySelector('img')?.src;
+      if (src && $('#po-cover')) { $('#po-cover').value = src; msg('대표 이미지로 정했습니다. 저장하면 목록과 공유 미리보기에 보입니다.', 'ok'); }
+    }
+    if (b.dataset.x === 'del') {
+      f.remove();
+      if (row && row.querySelectorAll('figure').length < 2) unwrapRow(row);
+      hideBar(); return;
+    }
+    selectFig(f.isConnected ? f : (row || f));
   });
+
+  // 오른쪽 아래 손잡이를 끌어서 크기 조절
+  grip.addEventListener('pointerdown', e => {
+    if (!selFig) return;
+    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    const f = selFig, x0 = e.clientX, w0 = f.getBoundingClientRect().width, full = ed.clientWidth - 64;
+    const right = f.classList.contains('po-r'), center = f.classList.contains('po-c');
+    const move = ev => {
+      let dx = ev.clientX - x0; if (right) dx = -dx; if (center) dx *= 2;
+      const pct = Math.max(15, Math.min(100, Math.round((w0 + dx) / full * 100)));
+      f.style.width = pct + '%'; placeBar();
+    };
+    const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); };
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up);
+  });
+
+  // Delete/Backspace 로 선택한 그림 지우기, Esc 로 선택 풀기
+  document.addEventListener('keydown', e => {
+    if (!selFig || !document.body.contains(ed)) return;
+    if (document.activeElement && document.activeElement.tagName === 'FIGCAPTION') return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); bar.querySelector('[data-x="del"]').click(); }
+    if (e.key === 'Escape') { hideBar(); e.stopPropagation(); }
+  }, true);
+
+  // --- 끌어다 놓기: 바탕화면 사진을 원하는 자리에, 글 안의 그림을 다른 자리로 ---
+  let dragFig = null;
+  const caretAt = (x, y) => {
+    if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
+    const p = document.caretPositionFromPoint && document.caretPositionFromPoint(x, y);
+    if (!p) return null; const r = document.createRange(); r.setStart(p.offsetNode, p.offset); return r;
+  };
+  const blockAt = (x, y) => {
+    let el = document.elementFromPoint(x, y);
+    while (el && el.parentElement !== ed) el = el.parentElement;
+    return el;
+  };
+  let marker = null;
+  const showMarker = (blk, after) => {
+    if (!marker) { marker = document.createElement('div'); marker.id = 'po-dropline'; document.body.appendChild(marker); }
+    const r = blk ? blk.getBoundingClientRect() : ed.getBoundingClientRect();
+    marker.style.display = 'block';
+    marker.style.left = r.left + 'px'; marker.style.width = r.width + 'px';
+    marker.style.top = ((blk ? (after ? r.bottom : r.top) : r.bottom - 10) - 2) + 'px';
+  };
+  const hideMarker = () => { if (marker) marker.style.display = 'none'; };
+
+  ed.addEventListener('dragstart', e => {
+    const f = e.target.closest && e.target.closest('figure');
+    if (f && ed.contains(f)) { dragFig = f; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); hideBar(); }
+  });
+  ed.addEventListener('dragover', e => {
+    const hasFiles = [...(e.dataTransfer?.types || [])].includes('Files');
+    if (!dragFig && !hasFiles) return;
+    e.preventDefault();
+    const blk = blockAt(e.clientX, e.clientY);
+    if (dragFig) { if (blk) { const r = blk.getBoundingClientRect(); showMarker(blk, e.clientY > r.top + r.height / 2); } else showMarker(null); }
+  });
+  ed.addEventListener('dragleave', e => { if (!ed.contains(e.relatedTarget)) hideMarker(); });
+  ed.addEventListener('drop', e => {
+    hideMarker();
+    const files = [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
+    if (dragFig) {
+      e.preventDefault();
+      const blk = blockAt(e.clientX, e.clientY), f = dragFig, oldRow = f.closest('.po-row'); dragFig = null;
+      if (blk && blk !== f && !blk.contains(f)) {
+        const r = blk.getBoundingClientRect();
+        if (blk.classList.contains('po-row') && e.clientY > r.top + 12 && e.clientY < r.bottom - 12) {
+          blk.appendChild(f); f.style.width = ''; f.classList.remove('po-l', 'po-r');   // 나란히 줄 한가운데에 놓으면 그 줄에 합친다
+        } else {
+          e.clientY > r.top + r.height / 2 ? blk.after(f) : blk.before(f);
+          if (oldRow) { f.style.width = '100%'; f.className = 'po-fig po-c'; }
+        }
+        if (oldRow && oldRow.querySelectorAll('figure').length < 2) unwrapRow(oldRow);
+      }
+      selectFig(f); return;
+    }
+    if (files.length) {
+      e.preventDefault();
+      insertFiles(files, caretAt(e.clientX, e.clientY), true);
+    }
+  });
+  ed.addEventListener('dragend', () => { dragFig = null; hideMarker(); });
+
+  // 붙여넣기 — 이미지는 업로드(여러 장 가능), 글자는 서식 없이
+  ed.addEventListener('paste', async e => {
+    if (document.activeElement && document.activeElement.tagName === 'FIGCAPTION') {
+      e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); return;
+    }
+    const items = [...(e.clipboardData?.items || [])];
+    const imgs = items.filter(i => i.type.startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
+    const html = e.clipboardData?.getData('text/html');
+    if (imgs.length && !html) {
+      e.preventDefault();
+      saveRange();
+      await insertFiles(imgs, lastRange, true);
+      return;
+    }
+    if (html) {
+      e.preventDefault();
+      document.execCommand('insertHTML', false, cleanPaste(html));
+      tidyFigures();
+      const outside = [...ed.querySelectorAll('img')].filter(i => !/\/post-images\//.test(i.src));
+      if (outside.length) msg(`다른 사이트 그림 ${outside.length}장이 함께 들어왔습니다. 노션 그림 주소는 며칠 뒤 깨지니, 그림은 따로 저장해 끌어다 놓거나 Ctrl+V 로 다시 넣어 주세요.`);
+    }
+  });
+
+  setTimeout(tidyFigures, 0);
+  // 편집 창이 닫히면 떠 있는 막대를 치운다
+  new MutationObserver((_, ob) => { if (!document.body.contains(ed)) { bar.remove(); grip.remove(); marker && marker.remove(); ob.disconnect(); } })
+    .observe(document.body, { childList: true, subtree: true });
+
 
   // 마크다운 단축 입력
   ed.addEventListener('keydown', e => {
