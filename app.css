@@ -809,3 +809,33 @@ nav button{flex:0 0 auto;white-space:nowrap;min-height:36px}
 .col-empty{padding:16px 8px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.6}
 .morebar{display:flex;justify-content:center;padding:14px 0 4px}
 @media (max-width:720px){ .qbox{width:110px} .menu{left:auto;right:0} }
+
+/* 12-09 글쓰기 그림 자유 배치 */
+.po-fig{margin:14px auto;padding:0;max-width:100%;box-sizing:border-box}
+.po-fig img{display:block;width:100%;max-width:100%;height:auto;margin:0!important;border-radius:8px}
+.po-fig.po-c{margin-left:auto;margin-right:auto}
+.po-fig.po-l{float:left;margin:4px 20px 10px 0}
+.po-fig.po-r{float:right;margin:4px 0 10px 20px}
+.po-fig figcaption{font-size:13px;line-height:1.5;color:var(--muted);text-align:center;margin-top:6px;outline:0}
+.po-row{display:flex;gap:10px;align-items:flex-start;margin:14px 0;clear:both}
+.po-row>.po-fig{flex:1 1 0;min-width:0;width:auto!important;margin:0;float:none}
+.po-editor h1,.po-editor h2,.po-editor h3,.po-editor hr,.po-editor table,.pub-body h1,.pub-body h2,.pub-body h3,.pub-body hr,.pub-body table{clear:both}
+.po-editor:after,.pub-body:after{content:"";display:block;clear:both}
+.po-editor .po-fig{cursor:pointer;position:relative}
+.po-editor .po-fig.po-sel{outline:2px solid var(--blue);outline-offset:3px;border-radius:9px}
+.pub-body .po-fig{margin-top:20px;margin-bottom:20px}
+.pub-body .po-fig img{border-radius:10px}
+#po-imgbar{position:fixed;z-index:9999;display:none;gap:4px;flex-wrap:wrap;max-width:calc(100vw - 16px);
+  background:var(--navy,#16202E);padding:5px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#po-imgbar .ib-g{display:flex;gap:2px;padding-right:4px;border-right:1px solid rgba(255,255,255,.18)}
+#po-imgbar .ib-g:last-child{border-right:0;padding-right:0}
+#po-imgbar button{background:transparent;color:#fff;border:0;border-radius:6px;padding:6px 8px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;min-height:30px}
+#po-imgbar button:hover{background:rgba(255,255,255,.14)}
+#po-imgbar button:disabled{opacity:.35;cursor:default}
+#po-imgbar .ib-del{color:#FFB4A8}
+#po-imggrip{position:fixed;z-index:9999;display:none;width:18px;height:18px;border-radius:50%;
+  background:#fff;border:3px solid var(--blue,#2E7BE4);cursor:nwse-resize;touch-action:none;box-sizing:border-box}
+#po-dropline{position:fixed;z-index:9998;height:4px;border-radius:2px;background:var(--blue,#2E7BE4);display:none;pointer-events:none}
+@media (max-width:560px){
+  .pub-body .po-fig.po-l,.pub-body .po-fig.po-r{float:none;width:100%!important;margin:16px 0}
+}
