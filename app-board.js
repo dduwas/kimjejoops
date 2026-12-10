@@ -373,6 +373,7 @@ function renderBoard(){
 /* ---------- 성과 요약 + 정리 필요 카드 (v29) ---------- */
 function renderInsight(){
   if (document.getElementById('view-insight').classList.contains('hide')) return;   // v106 안 보이는 화면은 그리지 않는다
+  if (insSwitch()) return;   // 12-11 계정 성과·우리 영상 결과 탭
   const box = $('#kj-ins'); if (!box) return;
   const now = Date.now(), DAY = 864e5;
   const open = (k) => { try { return localStorage.getItem('kjins:' + k) !== '0'; } catch (_) { return true; } };
@@ -506,3 +507,43 @@ async function moveStage(id, stage){
   await refresh();
 }
 
+
+
+/* 12-11 성과를 한 곳으로 — 운영관리 › SNS 성과, 분석 대상 › 우리 결과를 성과·정리 탭으로 옮김 */
+let insTab = 'sum';
+try { insTab = localStorage.getItem('kj_instab') || 'sum'; } catch (e) {}
+function insSwitch(){
+  const tabs = document.getElementById('ins-tabs'), ins = document.getElementById('kj-ins'), ix = document.getElementById('ins-x');
+  if (!tabs || !ins || !ix) return false;
+  const T = [['sum', '📊 콘텐츠 성과·정리'], ['sns', '📈 계정 성과'], ['own', '🎬 우리 영상 결과']];
+  tabs.innerHTML = T.map(([k, l]) => `<button class="chip ${insTab === k ? 'on' : ''}" data-instab="${k}">${l}</button>`).join('');
+  tabs.querySelectorAll('[data-instab]').forEach(b => b.onclick = () => {
+    insTab = b.dataset.instab; ix.dataset.tab = '';
+    try { localStorage.setItem('kj_instab', insTab); } catch (e) {}
+    renderInsight();
+  });
+  const lt = document.querySelector('[data-ltview="ins"]'), lede = document.getElementById('ins-lede');
+  const sum = insTab === 'sum';
+  ins.classList.toggle('hide', !sum); ix.classList.toggle('hide', sum);
+  if (lt) lt.classList.toggle('hide', !sum); if (lede) lede.classList.toggle('hide', !sum);
+  if (sum) return false;
+  if (ix.dataset.tab === insTab) return true;   // 새로 고칠 때마다 다시 그리지 않는다
+  ix.dataset.tab = insTab;
+  if (insTab === 'sns') {
+    (async () => {
+      try {
+        if (typeof opsData === 'undefined' || !opsData) { ix.innerHTML = '<p class="lede">불러오는 중…</p>'; await loadOps(); }
+        renderOpsSns(ix);
+      } catch (e) { ix.innerHTML = '<p class="lede">계정 성과를 불러오지 못했습니다: ' + esc(String(e.message || e)) + '</p>'; }
+    })();
+  } else {
+    try { anOwn = null; } catch (e) {}
+    renderAnOwn(ix);
+  }
+  return true;
+}
+(function () {
+  const go = v => { const b = document.querySelector(`nav button[data-view="${v}"]`); if (b) b.click(); };
+  const d = document.getElementById('chip-drops'); if (d) d.onclick = () => go('drops');
+  const k = document.getElementById('drop-back'); if (k) k.onclick = () => go('board');
+})();
