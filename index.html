@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://zjyimodqbbuvedszuass.supabase.co" crossorigin>
 <!-- v106 폰트: static 전체 세트(3.0MB)를 쓰고 있었다. 동적 서브셋은 화면에 실제로 나온 글자 조각만 받는다 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
-<link rel="stylesheet" href="app.css?v=107">
+<link rel="stylesheet" href="app.css?v=108">
 </head>
 <body>
 
@@ -74,10 +74,10 @@
         <button data-view="schedule">게시 일정</button>
         <button data-view="insight">성과·정리</button>
         <button data-view="posts">글쓰기</button>
-        <button data-view="formats">형식</button>
+        <button data-view="formats" style="display:none">형식</button>
         <button data-view="push" style="display:none">🎯 밀기 소재</button>
         <button data-view="review">최종검수<span class="nbadge hide" id="rv-badge"></span></button>
-        <button data-view="drops">드랍</button>
+        <button data-view="drops" style="display:none">드랍</button>
         <button data-view="team" class="admin-only">팀 관리</button>
         <button data-view="settings" class="admin-only">설정</button>
       </nav>
@@ -109,6 +109,7 @@
       <button class="chip bd-view" data-bv="table">게시판</button>
       <div class="sep"></div>
       <button class="chip" id="chip-mine">내 담당만</button>
+      <button class="chip" id="chip-drops" title="접은 기획 모음 — 다시 꺼내 쓸 수 있습니다">🗂 드랍함</button>
       <div class="sep"></div>
       <div class="menuwrap">
         <button class="chip" id="sc-menu-btn" aria-haspopup="true" aria-expanded="false">📝 대본 ▾</button>
@@ -240,9 +241,11 @@
   <section id="view-insight" class="hide wrap">
     <div class="linetabs" data-ltview="ins" style="padding:0 0 10px"></div>
     <h3>성과·정리</h3>
-    <p class="lede">최근 30일 게시물 성과와, 14일 넘게 움직이지 않은 카드를 모아 봅니다.
+    <div class="chips" id="ins-tabs" style="margin:0 0 12px"></div>
+    <p class="lede" id="ins-lede">최근 30일 게시물 성과와, 14일 넘게 움직이지 않은 카드를 모아 봅니다.
       성과는 매일 아침 6:30 인스타·유튜브에서 자동으로 채워집니다.</p>
     <div class="ins" id="kj-ins"></div>
+    <div id="ins-x" class="hide"></div>
   </section>
 
   <section id="view-review" class="hide wrap">
@@ -293,7 +296,7 @@
     <div id="fmt-list"></div>
   </section>
   <section id="view-drops" class="hide wrap">
-    <h3>드랍</h3>
+    <h3>드랍 <button class="btn sm ghost" id="drop-back" style="margin-left:8px">← 생산 라인</button></h3>
     <p class="lede">접은 기획을 모아둡니다. 지워지지 않으니 나중에 다시 꺼내 쓸 수 있습니다.
       카드 상세 아래쪽 드랍 버튼을 누르면 여기로 들어옵니다.</p>
     <div id="drop-list"></div>
@@ -329,12 +332,12 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script defer src="kj-nb.js?v=114"></script>
 <script defer src="app-core.js?v=108"></script>
-<script defer src="app-ops.js?v=116"></script>
+<script defer src="app-ops.js?v=117"></script>
 <script defer src="app-tt.js?v=118"></script>
-<script defer src="app-anal.js?v=131"></script>
+<script defer src="app-anal.js?v=132"></script>
 <script defer src="app-kh.js?v=1"></script>
 <script defer src="app-ai.js?v=108"></script>
-<script defer src="app-board.js?v=115"></script>
+<script defer src="app-board.js?v=116"></script>
 <script defer src="app-schedule.js?v=109"></script>
 <script defer src="app-write.js?v=108"></script>
 <script defer src="app-team.js?v=106"></script>
