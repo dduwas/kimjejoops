@@ -839,3 +839,8 @@ nav button{flex:0 0 auto;white-space:nowrap;min-height:36px}
 @media (max-width:560px){
   .pub-body .po-fig.po-l,.pub-body .po-fig.po-r{float:none;width:100%!important;margin:16px 0}
 }
+
+/* 12-11 안 쓰는 기능 정리 — 대본 양산 입구, 카드의 촬영일·링크 클릭·CTA 키워드 칸 숨김(데이터는 그대로) */
+[data-cdmass],.an-chk,#an-bar{display:none!important}
+.field:has(#f-shoot),.field:has(#f-lc),.field:has(#f-cta){display:none!important}
+#drop-back{vertical-align:middle}
