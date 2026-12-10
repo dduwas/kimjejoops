@@ -489,7 +489,7 @@ async function renderOpsAnal(body){
   body.innerHTML = `<div class="an-head">${anSeg()}<b>${krT.length}계정</b> · 수집 ${fetched}${errs ? ` · 오류 ${errs}` : ''} · 영상 ${krP.length} · 🔥 ${krP.filter(p => p.hot).length}
       <button class="chip sm" id="an-re">↻</button><button class="chip sm" id="an-addjump">＋ 계정 추가·삭제</button>${posts.some(p => p.hot && !p.ai_at) ? '<button class="chip sm" id="an-tag">🤖 AI 분류 지금</button>' : ''}</div>
     
-    <div class="an-tabs">${chip('data-antab', 'week', anTab, '⭐ 이번 주 10개')}${chip('data-antab', 'hot', anTab, '🔥 추천')}${chip('data-antab', 'all', anTab, '📊 전체 영상')}${chip('data-antab', 'caro', anTab, '🖼 캐러셀')}${chip('data-antab', 'own', anTab, '📈 우리 결과')}${chip('data-antab', 'targets', anTab, '👥 계정 ' + targets.length)}</div>
+    <div class="an-tabs">${chip('data-antab', 'week', anTab, '⭐ 이번 주 10개')}${chip('data-antab', 'hot', anTab, '🔥 추천')}${chip('data-antab', 'all', anTab, '📊 전체 영상')}${chip('data-antab', 'caro', anTab, '🖼 캐러셀')}${chip('data-antab', 'targets', anTab, '👥 계정 ' + targets.length)}</div>
     <div id="an-body"></div>`;
   body.querySelector('#an-re').onclick = async () => { anData = null; anWeek = null; anOwn = null; renderOpsAnal(body); };
   body.querySelector('#an-addjump').onclick = () => { anTab = 'targets'; renderOpsAnal(body); setTimeout(() => { const i = body.querySelector('#an-h'); if (i) i.focus(); }, 60); };
@@ -499,7 +499,7 @@ async function renderOpsAnal(body){
   const ab = body.querySelector('#an-body');
   if (anTab === 'thr') anTab = 'hot';   // 11-26 대표: 쓰레드 탭 없앰
   if (anTab === 'week') return renderAnWeek(ab, body, T);
-  if (anTab === 'own') return renderAnOwn(ab);
+  if (anTab === 'own') { anTab = 'week'; return renderAnWeek(ab, body, T); }   // 12-11 우리 결과 → 성과·정리
   if (anTab === 'targets') return renderAnTargets(ab, body);
   if (anTab === 'caro') return renderAnCaro(ab, body, T);
   ab.innerHTML = `<div class="an-filters"><span>기간</span>${[[30, '30일'], [90, '90일'], [0, '전체']].map(([v, l]) => chip('data-andays', v, anDays, l)).join('')}
