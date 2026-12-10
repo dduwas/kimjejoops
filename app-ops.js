@@ -84,10 +84,10 @@ document.querySelectorAll('.rv-f').forEach(b => b.onclick = () => {
 
 /* ---------------- 운영관리 (v44, 입장 비밀번호) ---------------- */
 // 비밀번호 통과(gate 'video', 12시간) 뒤 3칸: 댓글·DM / AI 영상편집 / SNS 성과
-let vdOpen = null, opsTab = 'sns', opsData = null, opsPf = 'all', opsSort = 'views', opsCmAcc = 'all', opsCmSt = 'todo', opsUpSt = 'draft', opsThreadsReady = false, opsUp = 'threads', opsCarSt = 'draft';
+let vdOpen = null, opsTab = 'comments', opsData = null, opsPf = 'all', opsSort = 'views', opsCmAcc = 'all', opsCmSt = 'todo', opsUpSt = 'draft', opsThreadsReady = false, opsUp = 'threads', opsCarSt = 'draft';
 try { opsUp = localStorage.getItem('kj_opsup') || 'threads'; } catch (e) {}
-try { opsTab = (['upload'].includes(localStorage.getItem('kj_opstab')) ? 'sns' : (localStorage.getItem('kj_opstab') || 'sns')); } catch (e) {}
-if (opsTab === 'video') opsTab = 'sns';   // v67: 🎬 AI 영상편집 탭 내림
+try { opsTab = (['upload','sns','mass','video'].includes(localStorage.getItem('kj_opstab')) ? 'comments' : (localStorage.getItem('kj_opstab') || 'comments')); } catch (e) {}   // 12-11 SNS 성과→성과·정리, 대본 양산·업로드 내림
+if (opsTab === 'video') opsTab = 'comments';   // v67: 🎬 AI 영상편집 탭 내림
 const opsN = n => (n == null ? '-' : Number(n).toLocaleString('ko-KR'));
 const PF_KO = { youtube:'유튜브', instagram:'인스타', instagram_global:'인스타 @jejo.kpharmacist', xiaohongshu:'샤오홍슈', douyin:'더우인', threads:'쓰레드', _summary:'요약' };
 // Account history is read only in the browser; collection is handled by a DB trigger.
@@ -168,7 +168,7 @@ function bindFollowerTrend(body){
   body.querySelector('[data-ft-reload]').onclick = async e => {
     e.target.disabled = true; e.target.textContent = '불러오는 중…';
     await loadOps();
-    if (opsTab === 'sns' && document.contains(body)) renderOpsSns(body);
+    if (document.contains(body)) renderOpsSns(body);   // 12-11 성과·정리에서도 다시 그림
   };
   body.querySelectorAll('[data-ft-plot]').forEach(svg => {
     const readout = svg.closest('.ft-card').querySelector('.ft-readout');
@@ -224,12 +224,8 @@ async function renderVideo(){
   const newCm = opsData.comments.filter(c => ['new','drafted'].includes(c.status)).length;
   root.innerHTML = `<h3>🔐 운영관리 <button class="btn sm ghost" id="vd-lockbtn" style="margin-left:8px">잠그기</button></h3>
     <div class="ops-tabs">
-      
-      <button data-opstab="upload" title="11-21 메인 인스타 보호 — 보조 계정 준비 전까지 잠시 중지" disabled style="opacity:.45;cursor:not-allowed">📤 업로드 자동화 ⏸</button>
       <button data-opstab="comments" class="${opsTab === 'comments' ? 'on' : ''}">💬 댓글·DM</button>
       <button data-opstab="anal" class="${opsTab === 'anal' ? 'on' : ''}">🔎 분석 대상</button>
-      <button data-opstab="mass" class="${opsTab === 'mass' ? 'on' : ''}">🏭 대본 양산</button>
-      <button data-opstab="sns" class="${opsTab === 'sns' ? 'on' : ''}">📈 SNS 성과</button>
       <a class="ops-ext" href="https://works.npksol.space/mcp/beauty/" target="_blank" rel="noopener" title="미모미약국 벤치마킹(새 창)">💊 미모미 벤치마킹 ↗</a>
       <a class="ops-ext" href="https://works.npksol.space/pca/" target="_blank" rel="noopener" title="파마브로스 P.C.A. 강의 학습노트(새 창, 사내 로그인)">🎓 파마브로스 학습 ↗</a>
     </div><div id="ops-body"></div>
@@ -248,13 +244,13 @@ async function renderVideo(){
     $('#vd-setmsg').textContent = (error || !data?.ok) ? ((data && data.msg) || error?.message || '실패') : '바뀌었습니다 (기억된 브라우저 모두 해제)';
   };
   const body = $('#ops-body');
-  if (opsTab === 'sns') return renderOpsSns(body);
+  if (['sns','mass','upload'].includes(opsTab)) opsTab = 'comments';   // 12-11 내린 탭
   if (opsTab === 'comments') return renderOpsComments(body);   // 11-23 대표: 메인 댓글 1시간 수집·직원 답장 재개 → 댓글·DM 다시 연다
   if (opsTab === 'upload') { opsTab = 'sns'; return renderOpsSns(body) };
   if (opsTab === 'anal') return renderOpsAnal(body);
   if (opsTab === 'mass') return renderOpsMass(body);
   if (opsTab === 'tiktok') { opsTab = 'anal'; return renderOpsAnal(body); }   // 12-07 대표: 틱톡 임시 탭 삭제 → 분석 대상 영어권
-  return renderOpsSns(body);
+  opsTab = 'comments'; return renderOpsComments(body);
 }
 const CHINA_CHANNELS = {
   xiaohongshu:{label:'샤오홍수',profile:'https://www.xiaohongshu.com/user/profile/6a587659000000000f038c02',manage:'https://creator.xiaohongshu.com/'},
