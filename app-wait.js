@@ -50,7 +50,7 @@
   // 12-14 대표: 콘텐츠 후보·운영노하우·분석 대상·생산 라인 어디서든 SNS 영상은 새 창 대신 작은 팝업으로.
   //  · 받아 둔 영상 사본이 있으면 팝업에서 바로 재생(인스타 접속 없음).
   //  · 유튜브·틱톡은 팝업 안 임베드로 재생.
-  //  · 인스타·쓰레드인데 사본이 없으면(11-21 메인 계정 보호: 웍스 안에서 인스타를 불러오지 않음) 썸네일과 「인스타에서 열기」만 보여 준다.
+  //  · 인스타·쓰레드인데 사본이 없으면 AI 컴퓨터에 요청(kj_vid_req) → 레퍼런스 계정 API로 받아 사본으로 재생(브라우저는 인스타를 부르지 않음).
   //  · Ctrl/Cmd/Shift+클릭은 예전처럼 새 탭.
   { const st = document.createElement('style');
     st.textContent = '.kj-ref-player{width:min(400px,calc(100vw - 20px))}.kj-ref-screen iframe,.kj-ref-screen video{height:min(620px,calc(100dvh - 170px))}.kj-pop-th{display:block;width:100%;max-height:min(560px,calc(100dvh - 220px));object-fit:contain;background:#000}.kj-pop-go{display:inline-block;margin:8px 0;padding:6px 12px;border:1px solid #ccd;border-radius:999px;text-decoration:none;font-weight:700}';
@@ -65,25 +65,46 @@
       return null;
     };
   } catch (e) {}
-  function kjPop(raw, title, video, thumb) {
+  function kjPop(raw, title, video, thumb, acct) {
     const ig = /instagram\.com|threads\.(net|com)/i.test(raw || '');
     if (video || !ig) { try { return kjOpenProductionReference(raw, title, video || ''); } catch (e) { return window.open(raw, '_blank', 'noopener'); } }
     document.querySelector('#kj-reference-player')?.close();
     const d = document.createElement('dialog'); d.id = 'kj-reference-player'; d.className = 'kj-ref-player';
     d.innerHTML = `<div class="kj-ref-head"><b>${esc(title || '레퍼런스 영상')}</b><button class="chip sm" data-ref-close aria-label="닫기">닫기 ✕</button></div>
       <div class="kj-ref-screen">${thumb ? `<img class="kj-pop-th" src="${esc(thumb)}" alt="">` : ''}</div>
-      <p class="kj-ref-note">영상 사본이 아직 없습니다(보통 1시간 안에 받아 둡니다). 메인 계정 보호를 위해 웍스 안에서는 인스타를 불러오지 않습니다.<br><a class="kj-pop-go" data-kjnew href="${esc(raw)}" target="_blank" rel="noopener">인스타에서 열기 ↗</a></p>`;
+      <p class="kj-ref-note"><span class="kj-pop-st">⏳ 레퍼런스 계정(API)으로 영상을 가져오는 중… 보통 1분 안에 여기서 바로 재생됩니다.</span><br><a class="kj-pop-go" data-kjnew href="${esc(raw)}" target="_blank" rel="noopener">인스타에서 열기 ↗</a></p>`;
+    let alive = true;
     d.querySelector('[data-ref-close]').onclick = () => d.close();
     d.addEventListener('click', e => { if (e.target === d) d.close(); });
-    d.addEventListener('close', () => d.remove(), { once: true });
+    d.addEventListener('close', () => { alive = false; d.remove(); }, { once: true });
     document.body.appendChild(d); d.showModal();
+    // 12-14 대표: 사본이 없으면 AI 컴퓨터에 요청 → kjs_ref API(안 되면 Apify)로 받아 사본으로 재생. 브라우저는 인스타를 부르지 않는다.
+    const sc = (String(raw).match(/\/(?:reel|reels|p|tv)\/([\w-]+)/) || [])[1];
+    const st = d.querySelector('.kj-pop-st');
+    if (!sc) { st.textContent = '이 링크는 영상 번호를 읽지 못했습니다.'; return; }
+    (async () => {
+      let rid = null;
+      try { const { data, error } = await sb.from('kj_vid_req').insert({ sc, url: raw, account: acct || null }).select('id').single(); if (error) throw error; rid = data.id; }
+      catch (e) { st.textContent = '요청을 넣지 못했습니다: ' + cleanErr(e.message || String(e)); return; }
+      const t0 = Date.now();
+      while (alive && Date.now() - t0 < 180000) {
+        await new Promise(r => setTimeout(r, 3000));
+        const { data: x } = await sb.from('kj_vid_req').select('status,video,thumb').eq('id', rid).single();
+        if (!x || x.status === 'wait' || x.status === 'work') { st.textContent = '⏳ 영상을 가져오는 중… ' + Math.round((Date.now() - t0) / 1000) + '초'; continue; }
+        if (!alive) return;
+        if (x.status === 'done' && x.video) { d.close(); return kjOpenProductionReference(raw, title, x.video); }
+        if (x.status === 'photo') { st.textContent = '사진 게시물입니다(영상 없음).'; if (x.thumb && !d.querySelector('.kj-pop-th')) d.querySelector('.kj-ref-screen').innerHTML = `<img class="kj-pop-th" src="${esc(x.thumb)}" alt="">`; return; }
+        st.textContent = '영상을 가져오지 못했습니다(개인 계정·삭제·비공개일 수 있음). 아래 버튼으로 인스타에서 보세요.'; return;
+      }
+      if (alive) st.textContent = '아직 준비되지 않았습니다. 잠시 뒤 다시 눌러 주세요.';
+    })();
   }
   window.kjPop = kjPop;
   const near = el => el.closest('.kj-ref-inline, .cd-card, .card, tr, li, .kh-item, [data-cdid], [data-khid], .an-card') || el.parentElement;
   window.addEventListener('click', e => {
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     const t = e.target; if (!t || !t.closest || t.closest('#kj-reference-player')) return;
-    let raw = '', title = '', video = '', thumb = '';
+    let raw = '', title = '', video = '', thumb = '', acct = '';
     const lazy = t.closest('.kj-ig-lazy');
     const a = lazy ? null : t.closest('a[href]');
     if (lazy) {
@@ -100,10 +121,11 @@
       if (!video && v && v.getAttribute('src')) { video = v.getAttribute('src'); thumb = thumb || v.getAttribute('poster') || ''; }
       if (!thumb) { const im = box.querySelector('img'); if (im) thumb = im.src; }
       if (!title) { const h = box.querySelector('.cd-ti, h4, b, .kh-ti, .an-ti'); if (h) title = h.textContent.trim().slice(0, 60); }
+      const am = (box.textContent || '').match(/@([A-Za-z0-9._]{2,30})/); if (am) acct = '@' + am[1];
     }
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-    if (video) return kjPop(raw, title, video, thumb);
-    findCopy(raw).then(x => kjPop(raw, title || (x && x.title) || '', (x && x.video) || '', thumb || (x && x.thumb) || ''));
+    if (video) return kjPop(raw, title, video, thumb, acct);
+    findCopy(raw).then(x => kjPop(raw, title || (x && x.title) || '', (x && x.video) || '', thumb || (x && x.thumb) || '', acct));
   }, true);
   // 화면에 영상 사본이 안 그려져 있어도(접힌 항목 등) 같은 영상의 사본을 찾아 쓴다
   async function findCopy(raw) {
@@ -165,26 +187,6 @@
   }
   window.kjHold = hold;
 
-  // 12-14 대표: 아이디어에서 여러 개 골라 한 번에 생산으로·드랍·삭제
-  const wsel = new Set(); let wLast = null;
-  { const st = document.createElement('style'); st.textContent = '#line tr.wsel td{background:#eef4ff}#line .wsel-bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#13213f;color:#fff;border-radius:10px;padding:8px 12px;margin:0 0 10px}#line .wsel-bar b{font-size:14px}#line .wsel-bar button{border:0;border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:#2b3a5e;color:#fff}#line .wsel-bar button.up{background:#2f6fed}#line .wsel-bar button.del{background:#c92a2a}#line input[data-wsel],#line input[data-wall]{width:17px;height:17px;cursor:pointer}'; document.head.appendChild(st); }
-  async function bulk(op) {
-    const ids = [...wsel].filter(id => cards.some(x => x.id === id)); if (!ids.length) return;
-    const list = ids.map(id => cards.find(x => x.id === id));
-    if (op === 'del') { if (!await uiConfirm(ids.length + '개 카드를 완전히 삭제합니다. 되돌릴 수 없습니다.\n보관만 원하시면 \'드랍\'을 쓰세요.', { ok: ids.length + '개 완전히 삭제', danger: true })) return;
-      const { error } = await sb.from('contents').delete().in('id', ids); if (error) return uiAlert(cleanErr(error.message));
-      wsel.clear(); await refresh(); return poToast(ids.length + '개 삭제했습니다.', 2500); }
-    const prev = list.map(x => ({ id: x.id, on_hold: x.on_hold === true, held_at: x.held_at || null, stage: x.stage }));
-    const now = new Date().toISOString();
-    if (op === 'drop') { const { error } = await sb.from('contents').update({ stage: DROP, updated_at: now }).in('id', ids); if (error) return uiAlert(cleanErr(error.message)); }
-    else { const idea = list.filter(x => IDEA_ST.includes(x.stage)).map(x => x.id), rest = list.filter(x => !IDEA_ST.includes(x.stage)).map(x => x.id);
-      if (idea.length) { const { error } = await sb.from('contents').update({ on_hold: false, held_at: null, stage: '대본' }).in('id', idea); if (error) return uiAlert(cleanErr(error.message)); }
-      if (rest.length) { const { error } = await sb.from('contents').update({ on_hold: false, held_at: null }).in('id', rest); if (error) return uiAlert(cleanErr(error.message)); } }
-    wsel.clear(); await refresh();
-    uiToast((op === 'drop' ? ids.length + '개 드랍했습니다(드랍 게시판에 보관)' : ids.length + '개를 생산 라인으로 올렸습니다'), { action: { label: '되돌리기', run: async () => {
-      for (const p of prev) { const { error } = await sb.from('contents').update({ on_hold: p.on_hold, held_at: p.held_at, stage: p.stage }).eq('id', p.id); if (error) return uiAlert(cleanErr(error.message)); }
-      await refresh(); } } });
-  }
   function renderWait() {
     const line = document.getElementById('line'), tb = document.getElementById('board-table');
     line.classList.remove('hide'); if (tb) tb.classList.add('hide');
@@ -193,7 +195,7 @@
     const rows = waitList().sort((a, b) => ((b.on_hold === true) - (a.on_hold === true)) || (b.updated_at || '').localeCompare(a.updated_at || ''));
     line.innerHTML = `<div class="wrap" style="width:100%;padding-top:4px">
       <p class="lede" style="margin:0 0 10px">아이디어 — 아이디어·자료조사 단계와, 생산 라인에서 잠시 내려 둔 카드입니다. 만들기로 정한 것만 「생산으로」를 눌러 올리세요. 내려 둔 카드는 원래 단계 그대로 돌아갑니다.</p>
-      ${rows.length ? `${(() => { [...wsel].forEach(id => { if (!rows.some(r => r.id === id)) wsel.delete(id); }); return wsel.size ? `<div class="wsel-bar"><b>${wsel.size}개 선택</b><button class="up" data-wb="up">▶ 생산으로</button><button data-wb="drop">드랍</button>${isAdmin() ? '<button class="del" data-wb="del">삭제</button>' : ''}<span style="flex:1"></span><button data-wb="none">선택 해제</button></div>` : ''; })()}<table><tr><th style="width:30px"><input type="checkbox" data-wall title="전체 선택" ${rows.length && rows.every(r => wsel.has(r.id)) ? 'checked' : ''}></th><th>콘텐츠</th><th>단계</th><th>담당</th><th>마지막 움직임</th><th></th></tr>${rows.map(c => `<tr class="${wsel.has(c.id) ? 'wsel' : ''}"><td><input type="checkbox" data-wsel="${c.id}" ${wsel.has(c.id) ? 'checked' : ''} title="선택 (Shift: 범위)"></td>
+      ${rows.length ? `<table><tr><th>콘텐츠</th><th>단계</th><th>담당</th><th>마지막 움직임</th><th></th></tr>${rows.map(c => `<tr>
         <td data-wopen="${c.id}" style="cursor:pointer">${tagHTML(c)}<b>${esc(c.title)}</b>${c.on_hold === true ? ' <span class="badge" title="생산 중이던 카드를 내려 둔 것">내려 둠</span>' : ''}${c.next_action ? `<br><span class="u-sm">${esc(c.next_action)}</span>` : ''}</td>
         <td style="white-space:nowrap;font-size:12.5px">${esc(stageKo(c.stage))}</td>
         <td style="font-size:12.5px">${esc(ownerNames(c.owner_ids))}</td>
@@ -202,13 +204,6 @@
           <button class="btn sm" data-wup="${c.id}">생산으로</button> <button class="btn sm ghost" data-wdrop="${c.id}">드랍</button>${isAdmin() ? ` <button class="btn sm ghost" data-wdel="${c.id}" title="카드를 완전히 지웁니다(되돌릴 수 없음)" style="color:#c92a2a">삭제</button>` : ''}</td></tr>`).join('')}</table>`
       : '<div class="empty">아이디어가 비어 있습니다.</div>'}</div>`;
     line.querySelectorAll('[data-wopen]').forEach(el => el.onclick = () => openCard(cards.find(c => c.id === el.dataset.wopen)));
-    const order = rows.map(r => r.id);
-    line.querySelectorAll('[data-wsel]').forEach(cb => cb.onclick = e => { const id = cb.dataset.wsel;
-      if (e.shiftKey && wLast && order.includes(wLast)) { const a = order.indexOf(wLast), b = order.indexOf(id); order.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => cb.checked ? wsel.add(x) : wsel.delete(x)); }
-      else { cb.checked ? wsel.add(id) : wsel.delete(id); }
-      wLast = id; renderWait(); });
-    const all = line.querySelector('[data-wall]'); if (all) all.onclick = () => { if (all.checked) order.forEach(x => wsel.add(x)); else wsel.clear(); renderWait(); };
-    line.querySelectorAll('[data-wb]').forEach(b => b.onclick = () => { const op = b.dataset.wb; if (op === 'none') { wsel.clear(); return renderWait(); } bulk(op); });
     line.querySelectorAll('[data-wup]').forEach(b => b.onclick = () => hold(b.dataset.wup, false));
     line.querySelectorAll('[data-wdrop]').forEach(b => b.onclick = () => dropNow(b.dataset.wdrop));
     // 12-14 대표: 대기 목록에서 바로 레퍼런스 링크 연결·삭제
