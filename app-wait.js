@@ -23,6 +23,9 @@
     } catch (e) {} };
   }
 
+  // 12-13 23:59 대표: 인스타연구소 방 안 씀 — 콘텐츠 후보는 신사업부 방 하나로
+  try { const i = CD_ROOMS.findIndex(r => r[0] === 'iglab'); if (i >= 0) CD_ROOMS.splice(i, 1); cdRoom = 'newbiz'; } catch (e) {}
+
   let pool = 'prod'; try { pool = localStorage.getItem('kj_pool') || 'prod'; } catch (e) {}
   const IDEA_ST = ['아이디어', '자료조사'];
   const isWait = c => c.stage !== DONE && c.stage !== DROP && (c.on_hold === true || IDEA_ST.includes(c.stage));
