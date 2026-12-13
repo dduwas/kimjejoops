@@ -5,6 +5,16 @@
 //  · KJ_LINES_OFF(kj-lines.js)에 적힌 라인은 탭·이동 버튼에서 숨긴다(12-13 대표: 웰니스박스 당분간 끔).
 (function () {
   if (window.__kjWait) return; window.__kjWait = true;
+  // 12-14 03:00 대표: 옛날식 김제조 사이트(주소로 직접 열기) 닫음 — 외부 로그인 필요 없어짐. NPK 웍스 「김제조운영」 안에서만 연다.
+  if (!window.KJ_NB && location.hostname !== 'kjtest.local') {
+    try { sb.auth.signOut(); } catch (e) {}
+    const st = document.createElement('style'); st.textContent = 'body>*:not(#kj-closed){display:none!important}#kj-closed{display:flex!important}'; document.head.appendChild(st);
+    const d = document.createElement('div'); d.id = 'kj-closed';
+    d.style.cssText = 'position:fixed;inset:0;align-items:center;justify-content:center;background:#f6f7f9;font:16px/1.7 -apple-system,"Malgun Gothic",sans-serif;color:#1d2330;padding:24px;text-align:center;z-index:99999';
+    d.innerHTML = '<div><div style="font-size:40px">🔒</div><h2 style="margin:8px 0">김제조 웍스는 이 주소로 열지 않습니다</h2><p style="color:#6a7180;margin:0 0 18px">NPK 웍스에 로그인한 뒤 「🚀 김제조운영」 메뉴에서 이용해 주세요.</p><a href="https://works.npksol.space/#/newbiz" style="display:inline-block;background:#0b2a5b;color:#fff;border-radius:999px;padding:10px 20px;text-decoration:none;font-weight:700">NPK 웍스 김제조운영으로 가기</a></div>';
+    (document.body || document.documentElement).appendChild(d);
+    return;
+  }
   const OFF = Array.isArray(window.KJ_LINES_OFF) ? window.KJ_LINES_OFF : [];
   OFF.forEach(t => { const i = TEAM_TAGS.indexOf(t); if (i >= 0) TEAM_TAGS.splice(i, 1); });
   const _lo = lineOf;
