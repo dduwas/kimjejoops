@@ -817,7 +817,7 @@ function fmtCard(f){
     <div class="fmt-b"><div class="fmt-h"><h5>${esc(f.name)}</h5><button class="chip sm" data-fmted="${f.id}">수정</button></div>
       ${f.summary ? `<div class="fmt-sum">${esc(f.summary)}</div>` : ''}
       ${flow.length ? `<div class="fmt-flow">${flow.map((x, i) => (i ? '<i>→</i>' : '') + `<span>${esc(x)}</span>`).join('')}</div>` : ''}
-      ${kv('훅', f.hook)}${kv('언제', f.use_when)}${kv('주의', f.caution)}
+      ${kv('훅', f.hook)}${kv('언제', f.use_when)}${kv('목적', f.purpose)}${kv('편집', f.edit_frame)}${kv('주의', f.caution)}
       ${(f.examples || []).length ? `<div class="fmt-ex"><span class="fmt-k">예시</span>${f.examples.map(x => `<a href="${esc(x.url || '#')}" target="_blank" rel="noopener">${x.platform === 'youtube' ? '▶' : '◎'} ${esc(x.title || x.url)}${x.views ? ` <b>${fmtN(x.views)}</b>` : ''}</a>`).join('')}</div>` : ''}
       ${f.source ? `<div class="fmt-src">출처: ${esc(f.source)}</div>` : ''}
     </div></div>`;
@@ -830,7 +830,7 @@ async function renderFormats(){
   chips.innerHTML = [['', '전체 ' + FMT.length], ...grps.map(g => [g, g + ' ' + FMT.filter(f => f.grp === g).length])].map(([g, l]) => `<button class="chip ${g === fmtGrp ? 'on' : ''}" data-fmtg="${esc(g)}">${esc(l)}</button>`).join('');
   chips.querySelectorAll('[data-fmtg]').forEach(b => b.onclick = () => { fmtGrp = b.dataset.fmtg; renderFormats(); });
   const q = fmtQ.trim().toLowerCase();
-  const hit = f => !q || [f.name, f.summary, f.flow, f.hook, f.use_when, f.caution, ...(f.examples || []).map(x => x.title)].join(' ').toLowerCase().includes(q);
+  const hit = f => !q || [f.name, f.summary, f.flow, f.hook, f.use_when, f.caution, f.purpose, f.edit_frame, ...(f.examples || []).map(x => x.title)].join(' ').toLowerCase().includes(q);
   box.innerHTML = grps.filter(g => !fmtGrp || g === fmtGrp).map(g => { const l = FMT.filter(f => f.grp === g && hit(f)); return l.length ? `<div class="fmt-grp"><h4>${esc(g)} <span>${l.length}</span></h4><div class="fmt-grid">${l.map(fmtCard).join('')}</div></div>` : ''; }).join('') || '<p class="lede">맞는 형식이 없습니다.</p>';
   box.querySelectorAll('[data-fmted]').forEach(b => b.onclick = () => fmtEdit(FMT.find(f => f.id === b.dataset.fmted)));
 }
@@ -847,6 +847,8 @@ function fmtEdit(f){
     <label>흐름 <span class="aiw-hint">단계를 → 로 이어 쓰기</span></label><input id="fe-flow" value="${esc(f.flow || '')}" placeholder="질문 → 답 → 이유 → 적용">
     <label>훅 예시</label><input id="fe-hook" value="${esc(f.hook || '')}">
     <label>언제 쓰나</label><input id="fe-use" value="${esc(f.use_when || '')}">
+    <label>목적 <span class="aiw-hint">저장·공유·팔로우·구매 중 노리는 것</span></label><input id="fe-pur" value="${esc(f.purpose || '')}" placeholder="예: 저장·팔로우">
+    <label>편집 틀 <span class="aiw-hint">첫 3초 · 전환 간격 · 자막 위치 · 길이 (파마브로스 「틀」)</span></label><input id="fe-edf" value="${esc(f.edit_frame || '')}" placeholder="예: 첫 3초 두 제품 나란히 · 판정마다 컷 · 자막 상단 · 30초">
     <label>주의</label><input id="fe-cau" value="${esc(f.caution || '')}">
     <label>예시 영상 <span class="aiw-hint">한 줄에 하나: 링크 | 제목 | 조회수 (유튜브는 썸네일 자동)</span></label><textarea id="fe-ex" rows="4">${esc(exTxt)}</textarea>
     <label>캡처·그림 <span class="aiw-hint">릴스 화면 캡처나 구성 그림을 올리세요 (카드 위쪽에 보임)</span></label>
@@ -877,7 +879,7 @@ function fmtEdit(f){
       const [url, title, views] = l.split('|').map(x => (x || '').trim()); const o = old.get(url) || {}; const yt = fmtYt(url);
       return { ...o, url, title: title || o.title || url, views: views ? +String(views).replace(/[^\d]/g, '') || null : (o.views || null), platform: yt ? 'youtube' : (/instagram\.com/.test(url) ? 'instagram' : (o.platform || 'web')), img: o.img || (yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : null) };
     });
-    const row = { grp, name, summary: $b('#fe-sum').value.trim(), flow: $b('#fe-flow').value.trim(), hook: $b('#fe-hook').value.trim(), use_when: $b('#fe-use').value.trim(), caution: $b('#fe-cau').value.trim(), source: $b('#fe-src').value.trim(), examples, images: imgs, updated_at: new Date().toISOString() };
+    const row = { grp, name, summary: $b('#fe-sum').value.trim(), flow: $b('#fe-flow').value.trim(), hook: $b('#fe-hook').value.trim(), use_when: $b('#fe-use').value.trim(), caution: $b('#fe-cau').value.trim(), purpose: $b('#fe-pur').value.trim(), edit_frame: $b('#fe-edf').value.trim(), source: $b('#fe-src').value.trim(), examples, images: imgs, updated_at: new Date().toISOString() };
     if (isNew) row.sort = Math.max(0, ...FMT.filter(x => x.grp === grp).map(x => x.sort || 0)) + 1;
     const q = isNew ? sb.from('kj_formats').insert(row).select('id') : sb.from('kj_formats').update(row).eq('id', f.id).select('id');
     const { data, error } = await q;
