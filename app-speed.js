@@ -70,3 +70,64 @@
     };
   } catch (e) { console.warn('kj speed ②', e); }
 })();
+
+/* v2 12-14 드랍·게시일정 — 큰 표/달력 때문에 화면 배치가 느렸다. 보이는 양만 줄인다(데이터는 그대로) */
+(function(){
+  if (window.__kjSpeed2) return; window.__kjSpeed2 = 1;
+  var st = document.createElement('style');
+  st.textContent = '#drop-list tr.kjx{display:none}#drop-list.kjall tr.kjx{display:table-row}' +
+    '.calgrid .cell .kjx{display:none}.calgrid .cell.kjopen .kjx{display:block}' +
+    '.kjmore{display:block;margin:2px 0 0;padding:1px 4px;font-size:11.5px;color:var(--accent,#2E7BE4);background:none;border:0;cursor:pointer;text-align:left}' +
+    '.kjdmore{margin:10px 0;padding:8px 14px;border:1px solid var(--line,#dde5f0);border-radius:8px;background:var(--card,#fff);cursor:pointer;font-weight:600}';
+  document.head.appendChild(st);
+  var DROP_N = 40, CELL_N = 4, dropAll = false, openDays = new Set();
+
+  function wrapDrops(){
+    var o = window.renderDrops; if (typeof o !== 'function' || o.__kj) return !!(o && o.__kj);
+    var f = function(){
+      var r = o.apply(this, arguments);
+      try {
+        var box = document.getElementById('drop-list'); if (!box) return r;
+        var trs = box.querySelectorAll('tr'), n = trs.length - 1;   // 첫 줄은 제목
+        if (n > DROP_N) {
+          for (var i = DROP_N + 1; i < trs.length; i++) trs[i].classList.add('kjx');
+          box.classList.toggle('kjall', dropAll);
+          if (!dropAll) {
+            var b = document.createElement('button'); b.className = 'kjdmore';
+            b.textContent = '더 보기 (' + (n - DROP_N) + '개 더 · 전체 ' + n + '개)';
+            b.onclick = function(){ dropAll = true; box.classList.add('kjall'); b.remove(); };
+            var tb = box.querySelector('table'); tb && tb.after(b);
+          }
+        }
+      } catch (e) {}
+      return r;
+    };
+    f.__kj = 1; window.renderDrops = f; try { renderDrops = f; } catch (e) {}
+    return true;
+  }
+  function wrapCal(){
+    var o = window.renderCalendar; if (typeof o !== 'function' || o.__kj) return !!(o && o.__kj);
+    var f = function(){
+      var r = o.apply(this, arguments);
+      try {
+        document.querySelectorAll('.calgrid .cell[data-day]').forEach(function(c){
+          var evs = Array.prototype.filter.call(c.children, function(x){ return !x.classList.contains('cell-d') && !x.classList.contains('kjmore'); });
+          if (evs.length <= CELL_N + 1) return;
+          for (var i = CELL_N; i < evs.length; i++) evs[i].classList.add('kjx');
+          var day = c.dataset.day; if (openDays.has(day)) c.classList.add('kjopen');
+          var b = document.createElement('button'); b.className = 'kjmore'; b.type = 'button';
+          var lab = function(){ return c.classList.contains('kjopen') ? '접기' : '+' + (evs.length - CELL_N) + '개 더'; };
+          b.textContent = lab();
+          b.onclick = function(e){ e.stopPropagation(); c.classList.toggle('kjopen');
+            c.classList.contains('kjopen') ? openDays.add(day) : openDays.delete(day); b.textContent = lab(); };
+          c.appendChild(b);
+        });
+      } catch (e) {}
+      return r;
+    };
+    f.__kj = 1; window.renderCalendar = f; try { renderCalendar = f; } catch (e) {}
+    return true;
+  }
+  var tries = 0;
+  (function tick(){ var a = wrapDrops(), b = wrapCal(); if ((!a || !b) && ++tries < 100) setTimeout(tick, 100); })();
+})();
