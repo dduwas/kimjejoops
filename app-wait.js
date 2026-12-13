@@ -188,7 +188,7 @@
   window.kjHold = hold;
 
   // 12-14 대표: 아이디어에서 여러 개 골라 한 번에 생산으로·드랍·삭제
-  const wsel = new Set(); let wLast = null;
+  const wsel = new Set(); let wLast = null, wLim = 40;   // 12-14 속도: 처음엔 40줄만 그리고 「더 보기」
   { const st = document.createElement('style'); st.textContent = '#line tr.wsel td{background:#eef4ff}#line .wsel-bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#13213f;color:#fff;border-radius:10px;padding:8px 12px;margin:0 0 10px}#line .wsel-bar b{font-size:14px}#line .wsel-bar button{border:0;border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:#2b3a5e;color:#fff}#line .wsel-bar button.up{background:#2f6fed}#line .wsel-bar button.del{background:#c92a2a}#line input[data-wsel],#line input[data-wall]{width:17px;height:17px;cursor:pointer}'; document.head.appendChild(st); }
   async function bulk(op) {
     const ids = [...wsel].filter(id => cards.some(x => x.id === id)); if (!ids.length) return;
@@ -215,7 +215,7 @@
     const rows = waitList().sort((a, b) => ((b.on_hold === true) - (a.on_hold === true)) || (b.updated_at || '').localeCompare(a.updated_at || ''));
     line.innerHTML = `<div class="wrap" style="width:100%;padding-top:4px">
       <p class="lede" style="margin:0 0 10px">아이디어 — 아이디어·자료조사 단계와, 생산 라인에서 잠시 내려 둔 카드입니다. 만들기로 정한 것만 「생산으로」를 눌러 올리세요. 내려 둔 카드는 원래 단계 그대로 돌아갑니다.</p>
-      ${rows.length ? `${(() => { [...wsel].forEach(id => { if (!rows.some(r => r.id === id)) wsel.delete(id); }); return wsel.size ? `<div class="wsel-bar"><b>${wsel.size}개 선택</b><button class="up" data-wb="up">▶ 생산으로</button><button data-wb="drop">드랍</button>${isAdmin() ? '<button class="del" data-wb="del">삭제</button>' : ''}<span style="flex:1"></span><button data-wb="none">선택 해제</button></div>` : ''; })()}<table><tr><th style="width:30px"><input type="checkbox" data-wall title="전체 선택" ${rows.length && rows.every(r => wsel.has(r.id)) ? 'checked' : ''}></th><th>콘텐츠</th><th>단계</th><th>담당</th><th>마지막 움직임</th><th></th></tr>${rows.map(c => `<tr class="${wsel.has(c.id) ? 'wsel' : ''}"><td><input type="checkbox" data-wsel="${c.id}" ${wsel.has(c.id) ? 'checked' : ''} title="선택 (Shift: 범위)"></td>
+      ${rows.length ? `${(() => { [...wsel].forEach(id => { if (!rows.some(r => r.id === id)) wsel.delete(id); }); return wsel.size ? `<div class="wsel-bar"><b>${wsel.size}개 선택</b><button class="up" data-wb="up">▶ 생산으로</button><button data-wb="drop">드랍</button>${isAdmin() ? '<button class="del" data-wb="del">삭제</button>' : ''}<span style="flex:1"></span><button data-wb="none">선택 해제</button></div>` : ''; })()}<table><tr><th style="width:30px"><input type="checkbox" data-wall title="전체 선택" ${rows.length && rows.every(r => wsel.has(r.id)) ? 'checked' : ''}></th><th>콘텐츠</th><th>단계</th><th>담당</th><th>마지막 움직임</th><th></th></tr>${rows.slice(0, wLim).map(c => `<tr class="${wsel.has(c.id) ? 'wsel' : ''}"><td><input type="checkbox" data-wsel="${c.id}" ${wsel.has(c.id) ? 'checked' : ''} title="선택 (Shift: 범위)"></td>
         <td data-wopen="${c.id}" style="cursor:pointer">${tagHTML(c)}<b>${esc(c.title)}</b>${c.on_hold === true ? ' <span class="badge" title="생산 중이던 카드를 내려 둔 것">내려 둠</span>' : ''}${c.next_action ? `<br><span class="u-sm">${esc(c.next_action)}</span>` : ''}</td>
         <td style="white-space:nowrap;font-size:12.5px">${esc(stageKo(c.stage))}</td>
         <td style="font-size:12.5px">${esc(ownerNames(c.owner_ids))}</td>
@@ -225,6 +225,7 @@
       : '<div class="empty">아이디어가 비어 있습니다.</div>'}</div>`;
     line.querySelectorAll('[data-wopen]').forEach(el => el.onclick = () => openCard(cards.find(c => c.id === el.dataset.wopen)));
     const order = rows.map(r => r.id);
+    if (rows.length > wLim && !line.querySelector('[data-wmore]')) { const tb2 = line.querySelector('table'); if (tb2) { const d = document.createElement('div'); d.style.cssText = 'text-align:center;margin:10px 0'; d.innerHTML = `<button class="btn sm ghost" data-wmore>더 보기 (${rows.length - wLim}개 남음)</button>`; tb2.after(d); d.querySelector('button').onclick = () => { wLim += 80; renderWait(); }; } }
     line.querySelectorAll('[data-wsel]').forEach(cb => cb.onclick = e => { const id = cb.dataset.wsel;
       if (e.shiftKey && wLast && order.includes(wLast)) { const a = order.indexOf(wLast), b = order.indexOf(id); order.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => cb.checked ? wsel.add(x) : wsel.delete(x)); }
       else { cb.checked ? wsel.add(id) : wsel.delete(id); }
