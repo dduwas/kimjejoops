@@ -10,6 +10,19 @@
   const _lo = lineOf;
   lineOf = function () { const v = _lo(); if (!TEAM_TAGS.includes(v)) { curLine = TEAM_TAGS.includes('솔') ? '솔' : TEAM_TAGS[0]; } return curLine; };
 
+  // 12-13 23:45 대표: 웰니스박스 기능 완전히 안 보이게 — 후보의 「웰니스박스로」 버튼, 방 이름, 담당자 선택지의 외부 파트너
+  let hidePartners = () => {};
+  if (OFF.includes('웰')) {
+    try { CD_ROOMS.forEach(r => { if (r[1] === '웰니스박스') r[1] = '인스타연구소'; }); } catch (e) {}
+    const st = document.createElement('style'); st.textContent = '[data-cdmv="웰"]{display:none!important}'; document.head.appendChild(st);
+    hidePartners = () => { try {
+      const ids = (team || []).filter(t => t.role === 'partner').map(t => t.id);
+      let s = document.getElementById('kj-off-partner');
+      if (!s) { s = document.createElement('style'); s.id = 'kj-off-partner'; document.head.appendChild(s); }
+      s.textContent = ids.length ? ids.map(i => '#f-owners label:has(input[value="' + i + '"])').join(',') + '{display:none!important}' : '';
+    } catch (e) {} };
+  }
+
   let pool = 'prod'; try { pool = localStorage.getItem('kj_pool') || 'prod'; } catch (e) {}
   const IDEA_ST = ['아이디어', '자료조사'];
   const isWait = c => c.stage !== DONE && c.stage !== DROP && (c.on_hold === true || IDEA_ST.includes(c.stage));
@@ -78,6 +91,7 @@
 
   const _rb = renderBoard;
   renderBoard = function () {
+    hidePartners();
     const v = document.getElementById('view-board'); if (!v || v.classList.contains('hide')) return;
     _rb(); chips();
     if (pool === 'wait') return renderWait();
