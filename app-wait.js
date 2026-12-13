@@ -47,6 +47,78 @@
     khAdd = function (o) { o = Object.assign({}, o); if (o.title) o.title = cut(o.title, 120); if (o.caption) o.caption = cut(o.caption, 4000); if (o.note) o.note = cut(o.note, 1000); return _kh(o); };
   } catch (e) {}
 
+  // 12-14 대표: 콘텐츠 후보·운영노하우·분석 대상·생산 라인 어디서든 SNS 영상은 새 창 대신 작은 팝업으로.
+  //  · 받아 둔 영상 사본이 있으면 팝업에서 바로 재생(인스타 접속 없음).
+  //  · 유튜브·틱톡은 팝업 안 임베드로 재생.
+  //  · 인스타·쓰레드인데 사본이 없으면(11-21 메인 계정 보호: 웍스 안에서 인스타를 불러오지 않음) 썸네일과 「인스타에서 열기」만 보여 준다.
+  //  · Ctrl/Cmd/Shift+클릭은 예전처럼 새 탭.
+  { const st = document.createElement('style');
+    st.textContent = '.kj-ref-player{width:min(400px,calc(100vw - 20px))}.kj-ref-screen iframe,.kj-ref-screen video{height:min(620px,calc(100dvh - 170px))}.kj-pop-th{display:block;width:100%;max-height:min(560px,calc(100dvh - 220px));object-fit:contain;background:#000}.kj-pop-go{display:inline-block;margin:8px 0;padding:6px 12px;border:1px solid #ccd;border-radius:999px;text-decoration:none;font-weight:700}';
+    document.head.appendChild(st); }
+  const SNS = /^https?:\/\/([\w-]+\.)?(instagram\.com|tiktok\.com|youtube\.com|youtu\.be|threads\.net|threads\.com)\//i;
+  try {
+    const _src = kjReferenceSource;
+    kjReferenceSource = function (raw) {
+      const r = _src(raw); if (r) return r;
+      try { const u = new URL(raw); const m = /(^|\.)tiktok\.com$/i.test(u.hostname) && u.pathname.match(/\/video\/(\d+)/);
+        if (m) return { kind: 'iframe', src: 'https://www.tiktok.com/embed/v2/' + m[1], provider: 'TikTok' }; } catch (e) {}
+      return null;
+    };
+  } catch (e) {}
+  function kjPop(raw, title, video, thumb) {
+    const ig = /instagram\.com|threads\.(net|com)/i.test(raw || '');
+    if (video || !ig) { try { return kjOpenProductionReference(raw, title, video || ''); } catch (e) { return window.open(raw, '_blank', 'noopener'); } }
+    document.querySelector('#kj-reference-player')?.close();
+    const d = document.createElement('dialog'); d.id = 'kj-reference-player'; d.className = 'kj-ref-player';
+    d.innerHTML = `<div class="kj-ref-head"><b>${esc(title || '레퍼런스 영상')}</b><button class="chip sm" data-ref-close aria-label="닫기">닫기 ✕</button></div>
+      <div class="kj-ref-screen">${thumb ? `<img class="kj-pop-th" src="${esc(thumb)}" alt="">` : ''}</div>
+      <p class="kj-ref-note">영상 사본이 아직 없습니다(보통 1시간 안에 받아 둡니다). 메인 계정 보호를 위해 웍스 안에서는 인스타를 불러오지 않습니다.<br><a class="kj-pop-go" data-kjnew href="${esc(raw)}" target="_blank" rel="noopener">인스타에서 열기 ↗</a></p>`;
+    d.querySelector('[data-ref-close]').onclick = () => d.close();
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    d.addEventListener('close', () => d.remove(), { once: true });
+    document.body.appendChild(d); d.showModal();
+  }
+  window.kjPop = kjPop;
+  const near = el => el.closest('.kj-ref-inline, .cd-card, .card, tr, li, .kh-item, [data-cdid], [data-khid], .an-card') || el.parentElement;
+  window.addEventListener('click', e => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const t = e.target; if (!t || !t.closest || t.closest('#kj-reference-player')) return;
+    let raw = '', title = '', video = '', thumb = '';
+    const lazy = t.closest('.kj-ig-lazy');
+    const a = lazy ? null : t.closest('a[href]');
+    if (lazy) {
+      raw = (lazy.dataset.kjsrc || '').replace(/embed\/?(captioned\/?)?(\?.*)?$/, '');
+      title = lazy.dataset.kjtitle || '';
+      const m = (lazy.getAttribute('style') || '').match(/url\(["']?([^"')]+)/); thumb = m ? m[1] : '';
+    } else if (a && SNS.test(a.href) && !a.hasAttribute('data-kjnew')) {
+      raw = a.href; title = a.dataset.refTitle || ''; video = a.dataset.refVideo || '';
+    } else return;
+    if (!raw) return;
+    const box = near(lazy || a);
+    if (box) {
+      const v = box.querySelector('video[data-kjv]');
+      if (!video && v && v.getAttribute('src')) { video = v.getAttribute('src'); thumb = thumb || v.getAttribute('poster') || ''; }
+      if (!thumb) { const im = box.querySelector('img'); if (im) thumb = im.src; }
+      if (!title) { const h = box.querySelector('.cd-ti, h4, b, .kh-ti, .an-ti'); if (h) title = h.textContent.trim().slice(0, 60); }
+    }
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    if (video) return kjPop(raw, title, video, thumb);
+    findCopy(raw).then(x => kjPop(raw, title || (x && x.title) || '', (x && x.video) || '', thumb || (x && x.thumb) || ''));
+  }, true);
+  // 화면에 영상 사본이 안 그려져 있어도(접힌 항목 등) 같은 영상의 사본을 찾아 쓴다
+  async function findCopy(raw) {
+    const sc = (String(raw).match(/\/(?:reel|reels|p|tv|video)\/([\w-]+)/) || [])[1]; if (!sc) return null;
+    const hit = r => r && r.video ? { video: r.video, thumb: r.thumb || r.ref_thumb || '', title: r.title || '' } : null;
+    const mem = [].concat(typeof KH !== 'undefined' ? KH : [], typeof CANDS !== 'undefined' ? CANDS : []);
+    for (const r of mem) if (String(r.url || '').includes(sc) && r.video) return hit(r);
+    try { for (const c of (cards || [])) if (String(c.reference_url || '').includes(sc) && c.ref_video) return { video: c.ref_video, thumb: c.ref_thumb || '', title: c.title }; } catch (e) {}
+    const qs = [['kj_candidates', 'video,thumb,title', 'shortcode', sc, 'eq'], ['kj_knowhow', 'video,thumb,title', 'url', '%' + sc + '%', 'ilike'], ['kj_tposts', 'video,thumb', 'permalink', '%' + sc + '%', 'ilike']];
+    for (const [t, cols, f, v, op] of qs) {
+      try { const { data } = await sb.from(t).select(cols)[op](f, v).not('video', 'is', null).limit(1); if (data && data[0]) return hit(data[0]); } catch (e) {}
+    }
+    return null;
+  }
+
   let pool = 'prod'; try { pool = localStorage.getItem('kj_pool') || 'prod'; } catch (e) {}
   const IDEA_ST = ['아이디어', '자료조사'];
   const isWait = c => c.stage !== DONE && c.stage !== DROP && (c.on_hold === true || IDEA_ST.includes(c.stage));
