@@ -131,3 +131,37 @@
   var tries = 0;
   (function tick(){ var a = wrapDrops(), b = wrapCal(); if ((!a || !b) && ++tries < 100) setTimeout(tick, 100); })();
 })();
+
+/* v3 12-14 게시 일정 — 느린 진짜 원인은 달력 아래 「날짜 미정」 표(1천 개 넘는 요소). 앞부분만 보이고 나머지는 펼쳐서 본다 */
+(function(){
+  if (window.__kjSpeed3) return; window.__kjSpeed3 = 1;
+  var st = document.createElement('style');
+  st.textContent = '#schedule-body table tr.kjx{display:none}#schedule-body table.kjall tr.kjx{display:table-row}';
+  document.head.appendChild(st);
+  var opened = {};
+  function trim(key, N){
+    try {
+      document.querySelectorAll('#schedule-body > table').forEach(function(tb){
+        var trs = tb.querySelectorAll(':scope > tbody > tr, :scope > tr'); var n = trs.length - 1;
+        if (n <= N) return;
+        for (var i = N + 1; i < trs.length; i++) trs[i].classList.add('kjx');
+        if (opened[key]) { tb.classList.add('kjall'); return; }
+        var b = document.createElement('button'); b.className = 'kjdmore'; b.type = 'button';
+        b.textContent = '더 보기 (' + (n - N) + '개 더 · 전체 ' + n + '개)';
+        b.onclick = function(){ opened[key] = 1; tb.classList.add('kjall'); b.remove(); };
+        tb.after(b);
+      });
+    } catch (e) {}
+  }
+  function wrap(name, key, N){
+    var o = window[name]; if (typeof o !== 'function') return false; if (o.__kj3) return true;
+    var f = function(){ var r = o.apply(this, arguments); trim(key, N); return r; };
+    f.__kj3 = 1; f.__kj = o.__kj; window[name] = f; return true;
+  }
+  var tries = 0;
+  (function tick(){
+    var a = window.renderCalendar && window.renderCalendar.__kj ? wrap('renderCalendar', 'nodate', 15) : false;
+    var b = wrap('renderScheduleTable', 'table', 60);
+    if ((!a || !b) && ++tries < 100) setTimeout(tick, 100);
+  })();
+})();
