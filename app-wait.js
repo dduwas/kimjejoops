@@ -152,6 +152,54 @@
     return null;
   }
 
+  // 12-14 대표: AI 대본 쓰기 업그레이드 — 레퍼런스 영상을 AI 컴퓨터가 직접 읽는다(말 받아쓰기·화면 글자·형식 분석).
+  //   창을 열 때 링크가 있고 내용 칸이 비어 있으면 자동으로 읽기 시작, 「🎧 영상 읽기」로 다시 읽기. 결과는 칸에 채우고 사람이 고칠 수 있다.
+  try {
+    const _ai = aiScript;
+    aiScript = async function (card) {
+      const r = await _ai.apply(this, arguments);
+      const bg = [...document.querySelectorAll('.aiw-bg')].pop(); if (!bg) return r;
+      const url = bg.querySelector('#aw-url'), ref = bg.querySelector('#aw-reftext'), fmt = bg.querySelector('#aw-fmttext');
+      if (!url || !ref) return r;
+      const hint = ref.previousElementSibling && ref.previousElementSibling.querySelector('.aiw-hint');
+      if (hint) hint.textContent = '영상 자막·캡션·기사 본문. 인스타·유튜브·틱톡 링크는 🎧 영상 읽기로 말·화면 글자를 자동으로 채웁니다';
+      const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:8px;align-items:center;margin:6px 0 2px;flex-wrap:wrap';
+      bar.innerHTML = '<button type="button" class="btn sm" id="aw-read">🎧 영상 읽기</button><span id="aw-rst" class="u-sm2">링크의 영상에서 말(받아쓰기)·화면 글자·형식(초 단위 구성)을 읽어 아래 칸을 채웁니다</span>';
+      url.insertAdjacentElement('afterend', bar);
+      const rst = bar.querySelector('#aw-rst'), rb = bar.querySelector('#aw-read');
+      let alive = true; const mo = new MutationObserver(() => { if (!bg.isConnected) { alive = false; mo.disconnect(); } }); mo.observe(document.body, { childList: true });
+      const ok = u => /instagram\.com\/(?:[^\/]+\/)?(?:p|reel|reels|tv)\/|youtube\.com|youtu\.be|tiktok\.com|\.(mp4|mov|webm)(\?|$)/i.test(u || '');
+      async function read(force) {
+        const u = url.value.trim();
+        if (!ok(u)) { rst.textContent = '인스타·유튜브·틱톡 영상 링크를 넣어 주세요.'; return; }
+        rb.disabled = true; rst.textContent = '⏳ 영상 읽기 요청 중…';
+        let rid;
+        try { const { data, error } = await sb.from('kj_ref_read').insert({ url: u }).select('id').single(); if (error) throw error; rid = data.id; }
+        catch (e) { rb.disabled = false; rst.textContent = '요청을 넣지 못했습니다: ' + cleanErr(e.message || String(e)); return; }
+        const t0 = Date.now();
+        while (alive && Date.now() - t0 < 300000) {
+          await new Promise(res => setTimeout(res, 3000));
+          const { data: x } = await sb.from('kj_ref_read').select('status,spoken,screen,format,meta,err').eq('id', rid).single();
+          const sec = Math.round((Date.now() - t0) / 1000);
+          if (!x || x.status === 'wait') { rst.textContent = '⏳ 차례를 기다리는 중… ' + sec + '초'; continue; }
+          if (x.status === 'work') { rst.textContent = '🎧 받아쓰고 화면을 읽는 중… ' + sec + '초 (보통 30~90초)'; continue; }
+          rb.disabled = false;
+          if (x.status === 'fail') { rst.textContent = '⚠ 읽지 못했습니다: ' + (x.err || '') + ' — 내용을 직접 붙여 주세요.'; return; }
+          const m = x.meta || {};
+          const txt = [x.spoken ? '[영상에서 한 말]\n' + x.spoken : '[영상에서 한 말]\n(말 없음 — 음악·자막만)', x.screen ? '[화면 글자]\n' + x.screen : ''].filter(Boolean).join('\n\n');
+          if (force || !ref.value.trim()) ref.value = txt; else ref.value = ref.value.trim() + '\n\n' + txt;
+          if (fmt && x.format && (force || !fmt.value.trim())) fmt.value = (m.type ? '[유형] ' + m.type + '\n' : '') + (m.hook ? '[훅] ' + m.hook + '\n' : '') + x.format;
+          rst.textContent = '✅ 읽기 완료' + (m.dur ? ' · ' + m.dur + '초 영상' : '') + (m.lang && m.lang !== 'ko' ? ' · 원어 ' + m.lang + '(번역 포함)' : '') + ' — 내용·형식 칸을 확인하고 고쳐 쓰세요.';
+          return;
+        }
+        rb.disabled = false; if (alive) rst.textContent = '아직 끝나지 않았습니다. 잠시 뒤 🎧 영상 읽기를 다시 눌러 주세요(이미 읽은 영상은 바로 나옵니다).';
+      }
+      rb.onclick = async () => read(!!ref.value.trim() && await uiConfirm('내용·형식 칸을 영상 읽은 결과로 바꿀까요? (취소하면 아래에 덧붙입니다)', { ok: '바꾸기' }));
+      if (ok(url.value.trim()) && !ref.value.trim()) read(false);
+      return r;
+    };
+  } catch (e) {}
+
   let pool = 'prod'; try { pool = localStorage.getItem('kj_pool') || 'prod'; } catch (e) {}
   const IDEA_ST = ['아이디어', '자료조사'];
   const isWait = c => c.stage !== DONE && c.stage !== DROP && (c.on_hold === true || IDEA_ST.includes(c.stage));
