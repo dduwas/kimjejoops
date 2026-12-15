@@ -33,6 +33,10 @@
     const box = document.createElement('div'); box.id = 'kjr-box'; box.className = 'kjr-box';
     ta.closest('.field').after(box);
     ta.style.minHeight = '260px';
+    // 12-15 대표: 게시 링크·조회·좋아요·댓글·저장·공유는 AI가 하루 3번(06·14·21시) 자동으로 찾아 채운다
+    ['f-s', 'f-sh', 'f-v', 'f-lk', 'f-cm'].forEach(id => { const l = document.getElementById(id) && document.getElementById(id).closest('.field').querySelector('label'); if (l) l.innerHTML = l.innerHTML.replace(/<span[^>]*>.*<\/span>/, '') + ' <span style="color:var(--blue)">· AI 자동</span>'; });
+    const ul = document.getElementById('f-url'); if (ul) { const l = ul.closest('.field').querySelector('label'); if (l && !/AI/.test(l.textContent)) l.insertAdjacentHTML('beforeend', ' <span style="color:var(--blue)">· 비어 있으면 AI가 올라간 게시물을 찾아 채움</span>'); }
+    document.querySelectorAll('#drawer-root p.note').forEach(n => { if (/계정 소유자만 볼 수 있는 값/.test(n.textContent)) n.textContent = '조회·좋아요·댓글·저장·공유는 AI가 인스타(공식 연결)·유튜브에서 하루 3번 자동으로 채웁니다. 링크 클릭만 직접 입력.'; });
     // 12-15 대표: 레퍼런스 링크를 대본 위로
     const rf = document.getElementById('f-ref'); const rff = rf && rf.closest('.field'); const sf = ta.closest('.field');
     if (rff && sf && sf.parentNode) { sf.parentNode.insertBefore(rff, sf); const pv = rff.nextElementSibling; if (pv && pv.querySelector && pv.querySelector('label') && /미리보기/.test(pv.querySelector('label').textContent)) sf.parentNode.insertBefore(pv, sf); }
