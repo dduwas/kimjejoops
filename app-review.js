@@ -38,11 +38,14 @@
 
   async function paint(box, ta) {
     const id = cur.id;
-    const [n, r] = await Promise.all([
+    const [n, r, fl] = await Promise.all([
       sb.from('card_notes').select('*').eq('content_id', id).order('created_at', { ascending: true }),
-      sb.from('script_revs').select('id,author,at').eq('content_id', id).order('at', { ascending: false }).limit(50)]);
+      sb.from('script_revs').select('id,author,at').eq('content_id', id).order('at', { ascending: false }).limit(50),
+      sb.from('kj_files').select('path,kind,mb').eq('content_id', id).order('path')]);
     if (!cur || cur.id !== id) return;
     const notes = n.data || [], revs = r.data || [];
+    const files = (fl && fl.data) || [];
+    const KK = { '마스터': '완성본', '클린': '클린본(자막 없음)', 'CN': '중국어', 'EN': '영어' };
     const c = cards.find(x => x.id === id) || cur;
     const st = c.review_state, rv = c.reviewer_id || DEF_REVIEWER;
     const open = notes.filter(x => !x.resolved && !x.parent_id), done = notes.filter(x => x.resolved && !x.parent_id);
@@ -62,6 +65,7 @@
         <button type="button" class="chip" id="kjr-word">📄 Word로</button>
         <span class="kjr-st ${st ? 'st-' + st : ''}">${st ? `${RS[st]} · ${e(who(rv))} ${when(c.review_at)}` : '검수 전'}</span>
       </div>
+      ${files.length ? `<details class="kjr-files" open><summary>🎬 NAS 완성 영상 ${files.length}개</summary>${files.map(f => `<div class="kjr-f"><span class="kjr-tag code">${e(KK[f.kind] || f.kind || '')}</span> <span class="kjr-fp" title="${e(f.path)}">${e(f.path.split('\\').pop())}</span> <span class="u-muted">${f.mb ? Math.round(f.mb) + 'MB' : ''}</span> <button type="button" class="kjr-l" data-cp="${e(f.path)}">경로 복사</button></div>`).join('')}<div class="u-muted" style="font-size:11.5px">경로를 복사해 탐색기 주소창에 붙이면 바로 열립니다.</div></details>` : ''}
       <div class="kjr-rev">
         <label>검수자 <select id="kjr-rv">${(team || []).filter(t => t.status === 'approved').map(t => `<option value="${t.id}" ${t.id === rv ? 'selected' : ''}>${e(t.name || t.email)}</option>`).join('')}</select></label>
         ${st !== '요청' ? '<button type="button" class="btn sm" id="kjr-ask">🔎 검수 요청</button>' : ''}
@@ -96,6 +100,7 @@
       const i = ta.value.indexOf(q.dataset.q); if (i < 0) return toast('대본에서 그 글을 찾지 못했습니다(이미 고쳐졌을 수 있음).');
       ta.focus(); ta.setSelectionRange(i, i + q.dataset.q.length);
     });
+    box.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.cp); b.textContent = '복사함 ✓'; } catch (_) { prompt('복사하세요', b.dataset.cp); } });
     box.querySelector('#kjr-hist').onclick = () => showHistory(id, ta);
     box.querySelector('#kjr-word').onclick = () => { const cc = Object.assign({}, c, { script: ta.value }); try { scriptDownload([cc]); } catch (err) { alertx('Word를 만들지 못했습니다: ' + err.message); } };
     const saveScript = async () => {   // 편집창의 고친 대본을 먼저 저장(검수자가 최신 판을 보게)
@@ -219,6 +224,7 @@
   .kjr-vb{flex:1;overflow:auto;padding:10px 14px;font-size:13.5px;line-height:1.7}
   .kjr-vb del,.kjr-legend del{background:#fde2e1;color:#a8322a}.kjr-vb ins,.kjr-legend ins{background:#dcf5e5;color:#1d6f47;text-decoration:none}
   .kjr-legend{font-size:12px;color:#7a869a;margin-bottom:6px}
+  .kjr-files{margin:8px 0;font-size:12.5px}.kjr-files summary{cursor:pointer;font-weight:600}.kjr-f{display:flex;gap:6px;align-items:center;margin:3px 0}.kjr-fp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
   .kjr-row{display:block;width:100%;text-align:left;border:1px solid #e3e7ee;background:#fff;border-radius:8px;padding:8px 10px;margin:5px 0;cursor:pointer;font-size:13px}`;
   document.head.appendChild(css);
 })();
