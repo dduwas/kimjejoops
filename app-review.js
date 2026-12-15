@@ -219,6 +219,9 @@
     const nb = document.querySelector('nav button[data-view="insight"]'); if (nb && !nb.classList.contains('on')) nb.click();
     setTimeout(() => { try { const ix = document.getElementById('ins-x'); if (ix) ix.dataset.tab = ''; renderInsight(); } catch (_) {} }, 60);
   });
+  // 12-15 대표: 모든 직원 모든 권한(삭제 포함). 예전에 열어 둔 화면은 옛 권한(lead)을 들고 있어 삭제 버튼이 안 보인다 → 열 때·5분마다 권한을 다시 읽는다
+  const syncRole = async () => { try { if (!me || !profile) return; const { data } = await sb.from('profiles').select('role,status').eq('id', me.id).single(); if (data && data.role && profile.role !== data.role) { profile.role = data.role; try { refresh(); } catch (_) {} } } catch (_) {} };
+  setTimeout(syncRole, 2500); setInterval(syncRole, 300000);
   const css = document.createElement('style');
   css.textContent = `
   .kjr-box{border:1px solid #e3e7ee;border-radius:10px;padding:10px 12px;margin:-4px 0 14px;background:#fafbfd}
