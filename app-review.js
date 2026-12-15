@@ -210,6 +210,13 @@
   };
   if (!addInbox()) { const iv = setInterval(() => { if (addInbox()) clearInterval(iv); }, 500); setTimeout(() => clearInterval(iv), 30000); }
 
+  // 12-15 바깥(솔루션즈 웍스) 「성과관리」 줄 → 성과·정리의 콘텐츠 성과(sum)·계정 성과(sns) 탭으로 바로
+  addEventListener('message', ev => {
+    if (ev.origin !== 'https://works.npksol.space' || !ev.data || ev.data.kjnb !== 'instab') return;
+    const tb = String(ev.data.t || 'sum'); try { insTab = tb; } catch (_) {} try { localStorage.setItem('kj_instab', tb); } catch (_) {}
+    const nb = document.querySelector('nav button[data-view="insight"]'); if (nb && !nb.classList.contains('on')) nb.click();
+    setTimeout(() => { try { const ix = document.getElementById('ins-x'); if (ix) ix.dataset.tab = ''; renderInsight(); } catch (_) {} }, 60);
+  });
   const css = document.createElement('style');
   css.textContent = `
   .kjr-box{border:1px solid #e3e7ee;border-radius:10px;padding:10px 12px;margin:-4px 0 14px;background:#fafbfd}
