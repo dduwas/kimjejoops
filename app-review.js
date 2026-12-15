@@ -68,6 +68,7 @@
       </div>`;
     box.innerHTML = `
       <div class="kjr-bar">
+        <button type="button" class="btn sm" id="kjr-ai" style="background:#6B3FA0;border-color:#6B3FA0">🤖 AI 대본 쓰기</button>
         <button type="button" class="chip" id="kjr-hist">🕘 고친 기록 ${revs.length ? revs.length + '판' : ''}</button>
         <button type="button" class="chip" id="kjr-word">📄 Word로</button>
         <span class="kjr-st ${st ? 'st-' + st : ''}">${st ? `${RS[st]} · ${e(who(rv))} ${when(c.review_at)}` : '검토 중'}</span>
@@ -109,6 +110,7 @@
       ta.focus(); ta.setSelectionRange(i, i + q.dataset.q.length);
     });
     box.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.cp); b.textContent = '복사함 ✓'; } catch (_) { prompt('복사하세요', b.dataset.cp); } });
+    box.querySelector('#kjr-ai').onclick = () => { try { aiScript(cards.find(x => x.id === id) || c); } catch (err) { alertx('AI 대본 창을 열지 못했습니다: ' + err.message); } };
     box.querySelector('#kjr-hist').onclick = () => showHistory(id, ta);
     box.querySelector('#kjr-word').onclick = () => { const cc = Object.assign({}, c, { script: ta.value }); try { scriptDownload([cc]); } catch (err) { alertx('Word를 만들지 못했습니다: ' + err.message); } };
     const saveScript = async () => {   // 편집창의 고친 대본을 먼저 저장(검수자가 최신 판을 보게)
