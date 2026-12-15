@@ -33,6 +33,9 @@
     const box = document.createElement('div'); box.id = 'kjr-box'; box.className = 'kjr-box';
     ta.closest('.field').after(box);
     ta.style.minHeight = '260px';
+    // 12-15 대표: 레퍼런스 링크를 대본 위로
+    const rf = document.getElementById('f-ref'); const rff = rf && rf.closest('.field'); const sf = ta.closest('.field');
+    if (rff && sf && sf.parentNode) { sf.parentNode.insertBefore(rff, sf); const pv = rff.nextElementSibling; if (pv && pv.querySelector && pv.querySelector('label') && /미리보기/.test(pv.querySelector('label').textContent)) sf.parentNode.insertBefore(pv, sf); }
     paint(box, ta);
   }
 
@@ -228,6 +231,8 @@
   .kjr-vb del,.kjr-legend del{background:#fde2e1;color:#a8322a}.kjr-vb ins,.kjr-legend ins{background:#dcf5e5;color:#1d6f47;text-decoration:none}
   .kjr-legend{font-size:12px;color:#7a869a;margin-bottom:6px}
   .kjr-files{margin:8px 0;font-size:12.5px}.kjr-files summary{cursor:pointer;font-weight:600}.kjr-f{display:flex;gap:6px;align-items:center;margin:3px 0}.kjr-fp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+  /* 12-15 대표: 모든 카드에서 스타일·담당자·다음 액션 칸 숨김(값은 그대로 보존) */
+  .field:has(#f-styles),.field:has(#f-owners),.field:has(#f-next){display:none!important}
   .kjr-row{display:block;width:100%;text-align:left;border:1px solid #e3e7ee;background:#fff;border-radius:8px;padding:8px 10px;margin:5px 0;cursor:pointer;font-size:13px}`;
   document.head.appendChild(css);
 })();
