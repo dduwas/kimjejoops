@@ -7,7 +7,7 @@
 (function () {
   if (window.__kjReview) return; window.__kjReview = 1;
   const DEF_REVIEWER = 'ca399f3f-0a01-4b50-85ef-169a5387f104';   // 채진병 약사(기본 검수자, 카드마다 바꿀 수 있음)
-  const RS = { '요청': '검수 요청됨', '다시': '고쳐서 다시', '통과': '검수 통과' };
+  const RS = { '요청': '검수 요청됨', '다시': '고쳐서 다시', '통과': '검수 통과' };   // 없음(null) = 검토 중
   const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const who = id => { try { const t = (team || []).find(x => x.id === id); return t ? (t.name || t.email) : (id ? '알 수 없음' : 'AI'); } catch (_) { return id ? '' : 'AI'; } };
   const when = s => { if (!s) return ''; const d = new Date(s); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -63,12 +63,13 @@
       <div class="kjr-bar">
         <button type="button" class="chip" id="kjr-hist">🕘 고친 기록 ${revs.length ? revs.length + '판' : ''}</button>
         <button type="button" class="chip" id="kjr-word">📄 Word로</button>
-        <span class="kjr-st ${st ? 'st-' + st : ''}">${st ? `${RS[st]} · ${e(who(rv))} ${when(c.review_at)}` : '검수 전'}</span>
+        <span class="kjr-st ${st ? 'st-' + st : ''}">${st ? `${RS[st]} · ${e(who(rv))} ${when(c.review_at)}` : '검토 중'}</span>
       </div>
       ${files.length ? `<details class="kjr-files" open><summary>🎬 NAS 완성 영상 ${files.length}개</summary>${files.map(f => `<div class="kjr-f"><span class="kjr-tag code">${e(KK[f.kind] || f.kind || '')}</span> <span class="kjr-fp" title="${e(f.path)}">${e(f.path.split('\\').pop())}</span> <span class="u-muted">${f.mb ? Math.round(f.mb) + 'MB' : ''}</span> <button type="button" class="kjr-l" data-cp="${e(f.path)}">경로 복사</button></div>`).join('')}<div class="u-muted" style="font-size:11.5px">경로를 복사해 탐색기 주소창에 붙이면 바로 열립니다.</div></details>` : ''}
       <div class="kjr-rev">
         <label>검수자 <select id="kjr-rv">${(team || []).filter(t => t.status === 'approved').map(t => `<option value="${t.id}" ${t.id === rv ? 'selected' : ''}>${e(t.name || t.email)}</option>`).join('')}</select></label>
         ${st !== '요청' ? '<button type="button" class="btn sm" id="kjr-ask">🔎 검수 요청</button>' : ''}
+        ${st ? '<button type="button" class="btn sm ghost" id="kjr-undo" title="검수 요청·통과·반려를 취소하고 다시 검토 중으로">↩ 검토로 되돌리기</button>' : ''}
         ${st === '요청' ? '<button type="button" class="btn sm" id="kjr-pass" style="background:#1d8f5a;border-color:#1d8f5a">✅ 통과 → 촬영</button><button type="button" class="btn sm ghost" id="kjr-back">↩ 고쳐서 다시</button>' : ''}
       </div>
       <div class="kjr-h">💬 코멘트 ${open.length ? `<span class="kjr-cnt">${open.length}</span>` : ''} <span class="u-muted" style="font-weight:400">— 대본에서 글자를 드래그한 뒤 쓰면 그 부분에 달립니다. 대본은 누구나 바로 고쳐도 됩니다(판이 자동 저장).</span></div>
@@ -118,6 +119,7 @@
     };
     const ask = box.querySelector('#kjr-ask'); if (ask) ask.onclick = () => setRv({ review_state: '요청' }, `${who(box.querySelector('#kjr-rv').value)}님 검수함에 넣었습니다.`);
     const ps = box.querySelector('#kjr-pass'); if (ps) ps.onclick = () => setRv({ review_state: '통과', stage: '촬영' }, '검수 통과 — 촬영 단계로 옮겼습니다.');
+    const ud = box.querySelector('#kjr-undo'); if (ud) ud.onclick = () => setRv(Object.assign({ review_state: null }, (st === '통과' && c.stage === '촬영') ? { stage: '대본' } : {}), st === '통과' && c.stage === '촬영' ? '검토 중으로 되돌렸습니다 — 카드도 대본 단계로 돌아갔습니다.' : '검토 중으로 되돌렸습니다.');
     const bk = box.querySelector('#kjr-back'); if (bk) bk.onclick = () => setRv({ review_state: '다시' }, '고쳐서 다시 — 작성자에게 돌려보냈습니다. 코멘트로 이유를 남겨 주세요.');
     box.querySelector('#kjr-rv').onchange = async ev => { await sb.from('contents').update({ reviewer_id: ev.target.value }).eq('id', id); c.reviewer_id = ev.target.value; };
   }
@@ -182,9 +184,10 @@
     const mine = cards.filter(c => c.review_state === '요청').sort((a, b) => ((b.reviewer_id || DEF_REVIEWER) === me.id) - ((a.reviewer_id || DEF_REVIEWER) === me.id));
     const dlg = document.createElement('dialog'); dlg.className = 'kjr-dlg';
     dlg.innerHTML = `<div class="kjr-dh"><b>🔎 검수 요청된 대본 ${mine.length}</b><button class="chip sm" data-x>닫기 ✕</button></div>
-      <div style="padding:10px 14px;max-height:70vh;overflow:auto">${mine.map(c => `<button class="kjr-row" data-o="${c.id}"><span class="kjr-tag code">${e(c.code || '')}</span> ${e(c.title)}<span class="u-muted"> · 검수자 ${e(who(c.reviewer_id || DEF_REVIEWER))} · ${when(c.review_at)}${noteCnt[c.id] ? ' · 💬' + noteCnt[c.id] : ''}</span></button>`).join('') || '<p>검수할 대본이 없습니다.</p>'}</div>`;
+      <div style="padding:10px 14px;max-height:70vh;overflow:auto">${mine.map(c => `<div style="display:flex;gap:6px;align-items:center"><button class="kjr-row" style="flex:1" data-o="${c.id}"><span class="kjr-tag code">${e(c.code || '')}</span> ${e(c.title)}<span class="u-muted"> · 검수자 ${e(who(c.reviewer_id || DEF_REVIEWER))} · ${when(c.review_at)}${noteCnt[c.id] ? ' · 💬' + noteCnt[c.id] : ''}</span></button><button class="chip sm" data-ub="${c.id}" title="검수 요청 취소 — 검토 중으로">↩ 검토로</button></div>`).join('') || '<p>검수할 대본이 없습니다.</p>'}</div>`;
     document.body.appendChild(dlg); dlg.showModal();
     dlg.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { dlg.close(); openCard(cards.find(x => x.id === b.dataset.o)); });
+    dlg.querySelectorAll('[data-ub]').forEach(b => b.onclick = async () => { const { error } = await sb.from('contents').update({ review_state: null, review_at: new Date().toISOString() }).eq('id', b.dataset.ub); if (error) return alertx(error.message); const cc = cards.find(x => x.id === b.dataset.ub); if (cc) cc.review_state = null; b.closest('div').remove(); toast('검토 중으로 되돌렸습니다.'); decorate(); });
     dlg.querySelector('[data-x]').onclick = () => dlg.close(); dlg.addEventListener('close', () => dlg.remove());
   }
   const addInbox = () => {
