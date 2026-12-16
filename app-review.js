@@ -247,8 +247,8 @@
   .kjr-vb del,.kjr-legend del{background:#fde2e1;color:#a8322a}.kjr-vb ins,.kjr-legend ins{background:#dcf5e5;color:#1d6f47;text-decoration:none}
   .kjr-legend{font-size:12px;color:#7a869a;margin-bottom:6px}
   .kjr-files{margin:8px 0;font-size:12.5px}.kjr-files summary{cursor:pointer;font-weight:600}.kjr-f{display:flex;gap:6px;align-items:center;margin:3px 0}.kjr-fp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
-  /* 12-15 대표: 모든 카드에서 스타일·담당자·다음 액션 칸 숨김(값은 그대로 보존) */
-  .field:has(#f-styles),.field:has(#f-owners),.field:has(#f-next){display:none!important}
+  /* 12-15 대표: 모든 카드에서 스타일·다음 액션 칸 숨김(값은 그대로 보존) · 12-16 강민형: 담당자 칸은 다시 보이게(누가 쓴 대본인지 확인용) */
+  .field:has(#f-styles),.field:has(#f-next){display:none!important}
   .kjr-row{display:block;width:100%;text-align:left;border:1px solid #e3e7ee;background:#fff;border-radius:8px;padding:8px 10px;margin:5px 0;cursor:pointer;font-size:13px}`;
   document.head.appendChild(css);
 })();
