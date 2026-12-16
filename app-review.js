@@ -249,6 +249,8 @@
   .kjr-files{margin:8px 0;font-size:12.5px}.kjr-files summary{cursor:pointer;font-weight:600}.kjr-f{display:flex;gap:6px;align-items:center;margin:3px 0}.kjr-fp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
   /* 12-15 대표: 모든 카드에서 스타일·다음 액션 칸 숨김(값은 그대로 보존) · 12-16 강민형: 담당자 칸은 다시 보이게(누가 쓴 대본인지 확인용) */
   .field:has(#f-styles),.field:has(#f-next){display:none!important}
+  /* 12-16 강민형: 카드 담당자 선택에서 유재현·안유정·김남영 빼기(계정·기존 배정은 그대로) */
+  #f-owners label:has(input[value="4fcdb6f6-1d11-4ff8-a765-8342fe5330fc"]),#f-owners label:has(input[value="396c652c-6b65-4d79-8737-2f0b39f2cc56"]),#f-owners label:has(input[value="1968e762-7a66-45fb-ba70-af5429630bf3"]){display:none!important}
   .kjr-row{display:block;width:100%;text-align:left;border:1px solid #e3e7ee;background:#fff;border-radius:8px;padding:8px 10px;margin:5px 0;cursor:pointer;font-size:13px}`;
   document.head.appendChild(css);
 })();
