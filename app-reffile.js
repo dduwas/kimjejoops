@@ -17,7 +17,7 @@
     '#kjrf .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
     '#kjrf .add{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line,#d0d5db);border-radius:8px;padding:5px 11px;font-size:13px;cursor:pointer;background:var(--card,#fff)}',
     '#kjrf .add:hover{border-color:#2f6fed;color:#2f6fed}',
-    '#kjrf .hint{font-size:12px;opacity:.6}',
+    '#kjrf .kjrf-hint{font-size:12px;opacity:.6;background:none;color:inherit;padding:0}',
     '#kjrf .list{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}',
     '#kjrf .it{display:flex;align-items:center;gap:6px;border:1px solid var(--line,#e3e6ea);border-radius:9px;padding:5px 8px;font-size:12.5px;max-width:100%;background:var(--card,#fff)}',
     '#kjrf .it img{width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:pointer}',
@@ -53,9 +53,9 @@
     css();
     const box = document.createElement('div'); box.id = 'kjrf';
     ref.after(box);
-    if (!cur || !cur.id) { box.innerHTML = '<span class="hint">📎 파일 첨부는 카드를 한 번 저장한 뒤에 할 수 있습니다.</span>'; return; }
+    if (!cur || !cur.id) { box.innerHTML = '<span class="kjrf-hint">📎 파일 첨부는 카드를 한 번 저장한 뒤에 할 수 있습니다.</span>'; return; }
     const id = cur.id;
-    box.innerHTML = '<div class="top"><label class="add">📎 파일 첨부<input type="file" multiple hidden></label><span class="hint">이미지·영상·PDF·문서 · 여러 개 · 끌어 놓기·붙여넣기(Ctrl+V)도 됩니다 · 100MB까지</span></div><div class="busy"></div><div class="list"></div>';
+    box.innerHTML = '<div class="top"><label class="add">📎 파일 첨부<input type="file" multiple hidden></label><span class="kjrf-hint">이미지·영상·PDF·문서 · 여러 개 · 끌어 놓기·붙여넣기(Ctrl+V)도 됩니다 · 100MB까지</span></div><div class="busy"></div><div class="list"></div>';
     const inp = box.querySelector('input[type=file]'), list = box.querySelector('.list'), busy = box.querySelector('.busy');
     let files = [];
     const paint = async () => {
