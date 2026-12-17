@@ -8,7 +8,7 @@ window.__kjChat = 1;
   const ME = () => (typeof me !== 'undefined' ? me : null), TEAM = () => (typeof team !== 'undefined' ? team : []), CARDS = () => (typeof cards !== 'undefined' ? cards : []), STG = () => (typeof STAGES !== 'undefined' ? STAGES : []), SK = s => (typeof stageKo === 'function' ? stageKo(s) : s);
   const S = { side: null, type: '', id: '', title: '', thread: null, msgs: [], reacts: {}, sum: {}, reads: {}, inboxAt: null, inbox: [], ch: null };
   const H = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const meId = () => (ME() && ME().id) || null;
+  const meId = () => S.uid || (ME() && ME().id) || null;   // 16:10 작성자는 실제 로그인 계정(kj_whoami) 기준
   const people = () => TEAM().filter(t => t.status === 'approved' && t.role !== 'partner' && t.name && t.name !== '직원 공용');
   const nm = id => { const t = TEAM().find(x => x.id === id); return t ? (t.name || t.email || '') : (id ? '?' : '자동'); };
   const masterId = () => { const t = TEAM().find(x => x.role === 'master'); return t && t.id; };
@@ -74,7 +74,7 @@ body.kjc-open .scrim .drawer{padding-right:400px;box-sizing:border-box}
   async function markRead(type, id) {
     if (!meId()) return; const now = new Date().toISOString();
     S.reads[type + ':' + id] = now;
-    await sb.from('kj_msg_reads').upsert({ user_id: meId(), target_type: type, target_id: String(id), read_at: now });
+    await sb.rpc('kj_mark_read', { p_type: type, p_id: String(id) });
     decorate();
   }
   async function loadSummary() {
@@ -129,7 +129,7 @@ body.kjc-open .scrim .drawer{padding-right:400px;box-sizing:border-box}
       const pend = S.msgs.find(m => m.kind === 'approval' && !(m.meta || {}).approved_at);
       if (pend) return uiMsg('이미 승인 요청이 올라가 있습니다. 대표 승인을 기다려 주세요.');
       const mid = masterId();
-      const r = await sb.from('kj_msgs').insert({ target_type: 'content', target_id: S.id, author: meId(), kind: 'approval', body: '@김주성 「' + SK(to) + '」 단계로 넘겨도 될까요? 승인 부탁드립니다.', mentions: mid ? [mid] : [], meta: { to, from: cur } });
+      const r = await sb.rpc('kj_post', { p_type: 'content', p_id: S.id, p_parent: null, p_kind: 'approval', p_body: '@김주성 「' + SK(to) + '」 단계로 넘겨도 될까요? 승인 부탁드립니다.', p_mentions: mid ? [mid] : [], p_meta: { to, from: cur, title: S.title } });
       if (r.error) return uiMsg(r.error.message);
       return refreshNow();
     }
@@ -208,15 +208,13 @@ body.kjc-open .scrim .drawer{padding-right:400px;box-sizing:border-box}
       const t = ta.value.trim(); if (!t) return;
       const mentions = people().filter(p => t.includes('@' + p.name)).map(p => p.id);
       ta.disabled = true;
-      const r = await sb.from('kj_msgs').insert({ target_type: S.type, target_id: S.id, parent_id: S.thread || null, author: meId(), body: t, mentions, meta: { title: S.title } });
-      ta.disabled = false; if (r.error) return uiMsg(r.error.message);
+      const r = await sb.rpc('kj_post', { p_type: S.type, p_id: S.id, p_parent: S.thread || null, p_body: t, p_mentions: mentions, p_kind: 'msg', p_meta: { title: S.title } });
+      ta.disabled = false; if (r.error) { if (/로그인|JWT|auth/i.test(r.error.message)) whoami(); return uiMsg(r.error.message); }
       ta.value = ''; await refreshNow(); markRead(S.type, S.id); setTimeout(() => { const x = S.side && S.side.querySelector('textarea'); if (x) x.focus(); }, 0);
     }
   }
   async function react(id, e) {
-    const mine = (S.reacts[id] || []).some(r => r.user_id === meId() && r.emoji === e);
-    const r = mine ? await sb.from('kj_msg_reacts').delete().eq('msg_id', id).eq('user_id', meId()).eq('emoji', e)
-                   : await sb.from('kj_msg_reacts').insert({ msg_id: id, user_id: meId(), emoji: e });
+    const r = await sb.rpc('kj_react', { p_msg: id, p_emoji: e });
     if (r.error) return uiMsg(r.error.message); refreshNow();
   }
 
@@ -259,7 +257,7 @@ body.kjc-open .scrim .drawer{padding-right:400px;box-sizing:border-box}
       : '<div class="u-muted" style="padding:30px 16px">아직 나를 부른 대화가 없습니다.</div>';
     L.querySelectorAll('[data-i]').forEach(b => b.onclick = () => go(S.inbox[+b.dataset.i].m));
     S.inboxAt = new Date().toISOString(); S.reads['inbox:me'] = S.inboxAt;
-    sb.from('kj_msg_reads').upsert({ user_id: meId(), target_type: 'inbox', target_id: 'me', read_at: S.inboxAt }).then(navBadge);
+    sb.rpc('kj_mark_read', { p_type: 'inbox', p_id: 'me' }).then(navBadge);
   }
   async function go(m) {
     const ib = document.querySelector('.kjc-ib'); if (ib) ib.remove();
@@ -301,11 +299,13 @@ body.kjc-open .scrim .drawer{padding-right:400px;box-sizing:border-box}
       .subscribe();
   }
 
-  window.kjChat = { mount, close, openInbox, reload: loadSummary };
+  async function whoami() { try { const r = await sb.rpc('kj_whoami'); const w = r.data || {}; S.uid = w.uid || null; S.whoErr = !w.uid;
+      if (w.uid && ME() && ME().id && ME().id !== w.uid) console.warn('[kjChat] 화면 사용자와 로그인 계정이 다릅니다', ME().id, w.uid); } catch (e) {} }
+  window.kjChat = { mount, close, openInbox, reload: loadSummary, whoami };
   let tries = 0;
   (function boot() {
     hook();
-    if (ME() && ME().id && TEAM().length) { live(); loadSummary(); setInterval(loadSummary, 120000); return; }
+    if (ME() && ME().id && TEAM().length) { whoami().then(() => { live(); loadSummary(); }); setInterval(loadSummary, 120000); return; }
     if (++tries < 240) setTimeout(boot, 500);
   })();
 })();
