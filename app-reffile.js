@@ -24,7 +24,14 @@
     '#kjrf .it .nm{cursor:pointer;text-decoration:underline;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '#kjrf .it .sz{opacity:.55}',
     '#kjrf .it .x{border:0;background:none;cursor:pointer;opacity:.5;font-size:13px;padding:0 2px}#kjrf .it .x:hover{opacity:1;color:#d64545}',
-    '#kjrf .busy{font-size:12.5px;color:#2f6fed}'].join('\n'); document.head.appendChild(s); };
+    '#kjrf .busy{font-size:12.5px;color:#2f6fed}',
+    '#kjrl{margin-top:6px;display:flex;flex-direction:column;gap:6px}',
+    '#kjrl .ln{display:flex;gap:6px;align-items:center}',
+    '#kjrl .ln input{flex:1;min-width:0}',
+    '#kjrl .ln a,#kjrl .ln button{border:1px solid var(--line,#d0d5db);background:var(--card,#fff);border-radius:8px;padding:6px 9px;font-size:12.5px;cursor:pointer;color:inherit;text-decoration:none;white-space:nowrap}',
+    '#kjrl .ln button.x:hover{color:#d64545;border-color:#d64545}',
+    '#kjrl .addl{align-self:flex-start;border:1px dashed var(--line,#c9ced6);background:none;border-radius:8px;padding:5px 11px;font-size:12.5px;cursor:pointer;color:inherit}',
+    '#kjrl .addl:hover{border-color:#2f6fed;color:#2f6fed}'].join('\n'); document.head.appendChild(s); };
 
   const wrapOpen = () => {
     if (typeof window.openCard !== 'function' || window.openCard.__kjrf) return false;
@@ -53,6 +60,24 @@
     css();
     const box = document.createElement('div'); box.id = 'kjrf';
     ref.after(box);
+    // 12-18 추가 레퍼런스 링크 (첫 링크 = 위 칸 reference_url, 나머지 = contents.ref_urls)
+    const lk = document.createElement('div'); lk.id = 'kjrl'; ref.after(lk);
+    if (cur && cur.id) {
+      const lid = cur.id; let urls = [];
+      const saveL = async () => { const clean = urls.map(u => String(u || '').trim()).filter(Boolean); const r = await sb.from('contents').update({ ref_urls: clean }).eq('id', lid); if (r.error) { toast('링크 저장 실패: ' + r.error.message, 4000); return; } try { const c = cards.find(x => x.id === lid); if (c) c.ref_urls = clean; } catch (_) {} };
+      const drawL = () => {
+        lk.innerHTML = urls.map((u, i) => `<div class="ln" data-i="${i}"><input value="${e(u)}" placeholder="https:// — 레퍼런스 ${i + 2}"><a href="${e(/^https?:/.test(u) ? u : '#')}" target="_blank" rel="noopener" title="열기">↗</a><button type="button" class="x" title="이 링크 지우기">✕</button></div>`).join('') + '<button type="button" class="addl">＋ 레퍼런스 링크 추가</button>';
+      };
+      lk.addEventListener('click', ev => {
+        if (ev.target.closest('.addl')) { urls.push(''); drawL(); const ins = lk.querySelectorAll('.ln input'); ins[ins.length - 1].focus(); return; }
+        const x = ev.target.closest('.x'); if (x) { const i = +x.closest('.ln').dataset.i; urls.splice(i, 1); drawL(); saveL(); return; }
+        const a = ev.target.closest('a'); if (a && a.getAttribute('href') === '#') ev.preventDefault();
+      });
+      lk.addEventListener('input', ev => { const ln = ev.target.closest('.ln'); if (!ln) return; urls[+ln.dataset.i] = ev.target.value; const a = ln.querySelector('a'); if (a) a.setAttribute('href', /^https?:/.test(ev.target.value.trim()) ? ev.target.value.trim() : '#'); });
+      lk.addEventListener('change', () => saveL());
+      lk.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT' && !ev.isComposing) { ev.preventDefault(); ev.target.blur(); } });
+      sb.from('contents').select('ref_urls').eq('id', lid).single().then(r => { urls = (r.data && Array.isArray(r.data.ref_urls)) ? r.data.ref_urls.slice() : []; drawL(); });
+    } else lk.innerHTML = '';
     if (!cur || !cur.id) { box.innerHTML = '<span class="kjrf-hint">📎 파일 첨부는 카드를 한 번 저장한 뒤에 할 수 있습니다.</span>'; return; }
     const id = cur.id;
     box.innerHTML = '<div class="top"><label class="add">📎 파일 첨부<input type="file" multiple hidden></label><span class="kjrf-hint">이미지·영상·PDF·문서 · 여러 개 · 끌어 놓기·붙여넣기(Ctrl+V)도 됩니다 · 100MB까지</span></div><div class="busy"></div><div class="list"></div>';
