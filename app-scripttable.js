@@ -41,7 +41,7 @@
     const toastx = m => { try { poToast(m, 1500); } catch (_) {} };
     const wrap = document.createElement('div');
     wrap.innerHTML = '<div class="kjst"><table><colgroup><col style="width:30px"><col style="width:34%"><col><col style="width:26px"></colgroup><thead><tr><th></th><th>장면 / 효과</th><th>대본</th><th></th></tr></thead><tbody></tbody></table></div>' +
-      '<div class="kjst-bar"><button type="button" data-a="add">＋ 줄 추가</button><span>Enter = 다음 줄 · 칸 끝에서 Delete = 아래 줄 끌어올리기 · 빈 줄 Backspace = 줄 지우기 · 끌어서 여러 칸 선택 → Ctrl+C/V/X·Delete (엑셀과 주고받기 가능)</span><span class="sp"></span><span class="cnt"></span><button type="button" data-a="raw">📄 글로 보기</button></div>';
+      '<div class="kjst-bar"><button type="button" data-a="add">＋ 줄 추가</button><span>Enter = 다음 줄 · 칸 끝에서 Delete = 아래 줄 끌어올리기 · 빈 줄 Backspace = 줄 지우기 · 끌어서 여러 칸 선택 → Ctrl+C/V/X · Delete(빈 줄이면 줄째 삭제, Shift+Delete는 바로 줄 삭제)</span><span class="sp"></span><span class="cnt"></span><button type="button" data-a="raw">📄 글로 보기</button></div>';
     ta.before(wrap);
     ta.classList.add('kjst-hid');
     const tb = wrap.querySelector('tbody'), cnt = wrap.querySelector('.cnt'), rawB = wrap.querySelector('[data-a=raw]'), box = wrap.querySelector('.kjst'), addB = wrap.querySelector('[data-a=add]');
@@ -176,7 +176,17 @@
     box.addEventListener('keydown', ev => {
       if (!sel || (document.activeElement !== box)) return;
       if (ev.key === 'Escape') { clearRange(); return; }
-      if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); clearCells(); paintSel(); return; }
+      if (ev.key === 'Delete' || ev.key === 'Backspace') {
+        // 12-18 대표: 여러 줄 선택 후 Del → 지우기. 글이 있으면 먼저 비우고, 이미 빈 칸이면(또는 Shift+Del) 그 줄을 통째로 지운다
+        ev.preventDefault(); const n = norm(sel);
+        let any = false; for (let r = n.r0; r <= n.r1; r++) for (let c = n.c0; c <= n.c1; c++) if (rows[r] && rows[r][COLS[c]]) any = true;
+        if (any && !ev.shiftKey) { clearCells(); paintSel(); return; }
+        const keep = rows.filter((r, i) => i < n.r0 || i > n.r1 || (!ev.shiftKey && (r.s || r.t)));
+        const gone = rows.length - keep.length; rows = keep.length ? keep : [{ s: '', t: '' }];
+        const at = Math.min(n.r0, rows.length - 1); sel = { ar: at, ac: n.c0, br: at, bc: n.c0 };
+        render(); push(); paintSel(); box.focus({ preventScroll: true }); if (gone) toastx(gone + '줄 지웠습니다');
+        return;
+      }
       if (ev.key === 'Enter' || ev.key === 'F2') { ev.preventDefault(); const n = norm(sel); clearRange(); focusAt(n.r0, COLS[n.c0], 'end'); return; }
       if (/^Arrow/.test(ev.key)) { ev.preventDefault(); const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[ev.key];
         const br = Math.max(0, Math.min(rows.length - 1, sel.br + d[0])), bc = Math.max(0, Math.min(1, sel.bc + d[1]));
