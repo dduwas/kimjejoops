@@ -124,10 +124,18 @@
       const { error } = await sb.from('contents').update(Object.assign({ reviewer_id: box.querySelector('#kjr-rv').value, review_at: new Date().toISOString() }, patch)).eq('id', id);
       if (error) return alertx(error.message);
       Object.assign(c, patch, { reviewer_id: box.querySelector('#kjr-rv').value, review_at: new Date().toISOString() });
+      // 12-18: 단계가 바뀌면 열려 있는 편집창의 단계 칸도 같이 바꾼다(안 바꾸면 편집창 저장 때 옛 단계로 되돌아감 — KR-0440 사고)
+      if (patch.stage) { const fs = document.getElementById('f-stage'); if (fs) { fs.value = patch.stage; document.querySelectorAll('#f-stage-g button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === patch.stage)); } }
       toast(msg); paint(box, ta); try { refresh(); } catch (_) {}
     };
+    const isMasterNow = () => { try { return typeof profile !== 'undefined' && profile && profile.role === 'master'; } catch (_) { return false; } };
     const ask = box.querySelector('#kjr-ask'); if (ask) ask.onclick = () => setRv({ review_state: '요청' }, `대본 검토함에 넣고 검수자에게 앱 알림을 보냈습니다.`);
-    const ps = box.querySelector('#kjr-pass'); if (ps) ps.onclick = () => setRv({ review_state: '통과', stage: '촬영' }, '검수 통과 — 촬영 단계로 옮겼습니다.');
+    const ps = box.querySelector('#kjr-pass'); if (ps) ps.onclick = () => {
+      const pre = ['아이디어', '자료조사', '대본'].includes(c.stage || '대본');
+      if (!pre) return setRv({ review_state: '통과' }, '검수 통과로 표시했습니다.');
+      if (isMasterNow()) return setRv({ review_state: '통과', stage: '촬영', shoot_ok_at: new Date().toISOString(), shoot_ok_by: (typeof me !== 'undefined' && me && me.id) || null }, '검수 통과 · 촬영 승인 — 촬영 단계로 옮겼습니다.');
+      return setRv({ review_state: '통과' }, '검수 통과로 표시했습니다. 촬영으로 넘기는 것은 김주성 대표 승인이 필요합니다 — 오른쪽 대화창에서 「촬영 승인 요청」을 눌러 주세요.');
+    };
     const ud = box.querySelector('#kjr-undo'); if (ud) ud.onclick = () => setRv(Object.assign({ review_state: null }, (st === '통과' && c.stage === '촬영') ? { stage: '대본' } : {}), st === '통과' && c.stage === '촬영' ? '검토 중으로 되돌렸습니다 — 카드도 대본 단계로 돌아갔습니다.' : '검토 중으로 되돌렸습니다.');
     const bk = box.querySelector('#kjr-back'); if (bk) bk.onclick = () => setRv({ review_state: '다시' }, '고쳐서 다시 — 작성자에게 돌려보냈습니다. 코멘트로 이유를 남겨 주세요.');
     box.querySelector('#kjr-rv').onchange = async ev => { await sb.from('contents').update({ reviewer_id: ev.target.value }).eq('id', id); c.reviewer_id = ev.target.value; };
