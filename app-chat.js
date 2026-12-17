@@ -58,8 +58,8 @@ body.kjc-open .scrim .drawer{padding-right:400px;box-sizing:border-box}
 .kjc-ib .it{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eef0f4;background:#fff;padding:11px 14px;cursor:pointer;font-size:13px}
 .kjc-ib .it.new{background:#fffaf0}.kjc-ib .it .k{font-size:11.5px;font-weight:700;color:#1d5fb8}.kjc-ib .it .w{font-size:11.5px;color:#8a93a3;margin-top:3px}
 @media (max-width:1100px){body.kjc-open .scrim .drawer{padding-right:0}.kjc-side{width:100vw}.kjc-side:not(.show-m){display:none}
- .kjc-fab{display:block;position:fixed;right:16px;bottom:18px;z-index:62;border:0;background:#0b2a5b;color:#fff;border-radius:22px;padding:11px 16px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2);cursor:pointer}
- .kjc-x.m{display:inline-block}}
+ .kjc-fab{display:block;position:fixed;right:16px;bottom:88px;z-index:62;border:0;background:#0b2a5b;color:#fff;border-radius:22px;padding:11px 16px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2);cursor:pointer}
+ .kjc-x.m{display:inline-block}.kjc-side.show-m~.kjc-fab{display:none}}
 @media (min-width:1101px){.kjc-x.m{display:none}}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
