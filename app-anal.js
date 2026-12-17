@@ -489,7 +489,7 @@ async function renderOpsAnal(body){
   body.innerHTML = `<div class="an-head">${anSeg()}<b>${krT.length}계정</b> · 수집 ${fetched}${errs ? ` · 오류 ${errs}` : ''} · 영상 ${krP.length} · 🔥 ${krP.filter(p => p.hot).length}
       <button class="chip sm" id="an-re">↻</button><button class="chip sm" id="an-addjump">＋ 계정 추가·삭제</button>${posts.some(p => p.hot && !p.ai_at) ? '<button class="chip sm" id="an-tag">🤖 AI 분류 지금</button>' : ''}</div>
     
-    <div class="an-tabs">${chip('data-antab', 'week', anTab, '⭐ 이번 주 10개')}${chip('data-antab', 'hot', anTab, '🔥 추천')}${chip('data-antab', 'all', anTab, '📊 전체 영상')}${chip('data-antab', 'caro', anTab, '🖼 캐러셀')}${chip('data-antab', 'targets', anTab, '👥 계정 ' + targets.length)}</div>
+    <div class="an-tabs">${chip('data-antab', 'week', anTab, '⭐ 이번 주 30개')}${chip('data-antab', 'hot', anTab, '🔥 추천')}${chip('data-antab', 'all', anTab, '📊 전체 영상')}${chip('data-antab', 'caro', anTab, '🖼 캐러셀')}${chip('data-antab', 'targets', anTab, '👥 계정 ' + targets.length)}</div>
     <div id="an-body"></div>`;
   body.querySelector('#an-re').onclick = async () => { anData = null; anWeek = null; anOwn = null; renderOpsAnal(body); };
   body.querySelector('#an-addjump').onclick = () => { anTab = 'targets'; renderOpsAnal(body); setTimeout(() => { const i = body.querySelector('#an-h'); if (i) i.focus(); }, 60); };
@@ -927,11 +927,11 @@ function fmtEdit(f){
   + '@media (max-width:720px){.an-rec-c{flex-direction:column;align-items:stretch}.an-rec-b button{flex:1}}';
   document.head.appendChild(st); })();
 
-/* v126 (12-01 대표 결정) ⭐ 이번 주 10개 — 등록한 분석 대상 계정의 최근 14일 영상 중, 좋아요+댓글이 그 계정 평소(120일 중앙값)의 몇 배인지로 10편(계정당 1편).
+/* v126 (12-01 대표 결정) ⭐ 이번 주 30개(12-18 대표: 10→30) — 등록한 분석 대상 계정의 최근 14일 영상 중, 좋아요+댓글이 그 계정 평소(120일 중앙값)의 몇 배인지로 30편(계정당 1편).
    형식 분류·형식 조건 없음. 새로 긁지 않고 이미 모은 kj_tposts 만 쓴다. 목록은 매주 월 아침 AI 컴퓨터(kj_picks10.py)가 kj_weekly_picks 에 만든다. */
 let anWeek = null, anOwn = null;
 async function renderAnWeek(ab, body, T){
-  if (!anWeek) { ab.innerHTML = '<p class="lede">불러오는 중…</p>'; const { data, error } = await sb.from('kj_weekly_picks').select('*').order('week_start', { ascending: false }).order('rank').limit(30); if (error) { ab.innerHTML = `<p class="lede">${esc(cleanErr(error.message))}</p>`; return; } anWeek = data || []; }
+  if (!anWeek) { ab.innerHTML = '<p class="lede">불러오는 중…</p>'; const { data, error } = await sb.from('kj_weekly_picks').select('*').order('week_start', { ascending: false }).order('rank').limit(90); if (error) { ab.innerHTML = `<p class="lede">${esc(cleanErr(error.message))}</p>`; return; } anWeek = data || []; }
   const wk = anWeek.length ? anWeek[0].week_start : null; const list = anWeek.filter(p => p.week_start === wk);
   const live = new Map((anData.posts || []).map(p => [String(p.id), p]));
   const md = d => d ? (new Date(d).getMonth() + 1) + '/' + new Date(d).getDate() : '';
@@ -944,7 +944,7 @@ async function renderAnWeek(ab, body, T){
       <div class="an-b"><div class="an-acc">@${esc(p.handle)}${p.followers ? ' · ' + opsN(p.followers) : ''}${p.posted_at ? ' · ' + md(p.posted_at) : ''}${p.market ? ' · ' + esc(p.market) : ''}</div>
         <div class="an-cap">${esc((p.caption || '').slice(0, 110))}</div>
         <div class="an-act">${st === 'line' ? '<span class="an-st">✅ 생산 라인</span>' : st === 'mass' ? '<span class="an-st">🏭 양산 중</span>' : st === 'dropped' ? '<span class="an-st">드랍함</span>' : `<button class="chip sm" data-wkline="솔">→솔루션즈</button><button class="chip sm" data-wkline="웰">→웰니스</button><button class="chip sm" data-wkline="기타">→롱폼</button><button class="chip sm" data-wkline="미">→미국</button><button class="chip sm cd-del" data-wkdrop>드랍</button>`}</div></div></div>`; };
-  ab.innerHTML = `<p class="lede" style="margin:6px 0 10px">${wk ? esc(wk.slice(5).replace('-', '/')) + ' 주' : ''} · 등록한 계정의 최근 2주 영상 중 <b>좋아요+댓글이 그 계정 평소보다 크게 뛴 10편</b>(계정당 1편)입니다. 조회수가 아니라 반응으로 골랐습니다. 매주 월요일 아침에 바뀝니다.</p>
+  ab.innerHTML = `<p class="lede" style="margin:6px 0 10px">${wk ? esc(wk.slice(5).replace('-', '/')) + ' 주' : ''} · 등록한 계정의 최근 2주 영상 중 <b>좋아요+댓글이 그 계정 평소보다 크게 뛴 30편</b>(계정당 1편)입니다. 조회수가 아니라 반응으로 골랐습니다. 매주 월요일 아침에 바뀝니다.</p>
     <div class="an-grid">${list.map(card).join('') || '<p class="lede">아직 없습니다. 월요일 아침에 만들어집니다.</p>'}</div>`;
   const P = b => list.find(x => String(x.tpost_id) === b.closest('[data-wkid]').dataset.wkid);
   const setSt = async (p, patch) => { const { data, error } = await sb.from('kj_tposts').update({ ...patch, decided_at: new Date().toISOString() }).eq('id', p.tpost_id).select('id'); if (error || !data?.length) { uiAlert(error ? cleanErr(error.message) : '저장 안 됨'); return false; } const lp = live.get(String(p.tpost_id)); if (lp) Object.assign(lp, patch); p._st = patch.status; return true; };
@@ -953,7 +953,7 @@ async function renderAnWeek(ab, body, T){
     const p = P(b), team = b.dataset.wkline; if (!TEAM_LABEL[team] || b.disabled) return; b.closest('[data-wkid]').querySelectorAll('[data-wkline]').forEach(x => x.disabled = true);
     const title = ((p.caption || '').split('\n').find(x => x.trim()) || '@' + p.handle).replace(/\s+/g, ' ').slice(0, 60);
     const { data, error } = await sb.from('contents').insert({ title, stage: IDEA, team_tag: team, reference_url: p.permalink, ref_video: p.video || null, ref_thumb: p.thumb || null,
-      next_action: `⭐ 이번 주 10개(@${p.handle}, 좋아요+댓글 ${opsN((+p.likes || 0) + (+p.comments || 0))}, 평소의 ${p.eng_x}배)에서 넘어옴`.slice(0, 500) }).select('id').single();
+      next_action: `⭐ 이번 주 30개(@${p.handle}, 좋아요+댓글 ${opsN((+p.likes || 0) + (+p.comments || 0))}, 평소의 ${p.eng_x}배)에서 넘어옴`.slice(0, 500) }).select('id').single();
     if (error) { b.closest('[data-wkid]').querySelectorAll('[data-wkline]').forEach(x => x.disabled = false); return uiAlert(cleanErr(error.message)); }
     await setSt(p, { status: 'line', content_id: data.id }); await refresh(); poToast(`생산 라인(${TEAM_LABEL[team]}) 아이디어로 넘겼습니다.`); renderAnWeek(ab, body, T); });
 }
