@@ -111,5 +111,28 @@
     if (!line.querySelector(':scope > .col') && !line.querySelector('.empty')) line.innerHTML = `<div class="empty" style="width:100%">${esc(f.k)} 단계에 카드가 없습니다.</div>`;
     try { kbAutoCols(); } catch (e) {}
   };
+  // 12-18 01:53 대표: 「⇄ 단계·라인」 단계 버튼 — 자료조사 빼고, 대본 다음에 대본검토, 카드의 「💡 아이디어로」 버튼 없앰
+  { const st = document.createElement('style'); st.textContent = '#line [data-hold]{display:none!important}#line .mvpanel [data-mvs="자료조사"]{display:none!important}'; document.head.appendChild(st); }
+  async function setReview(c, on) {
+    const patch = on ? { stage: '대본', review_state: '요청' } : { review_state: null };
+    const prev = { stage: c.stage, review_state: c.review_state || null };
+    const { error } = await sb.from('contents').update(patch).eq('id', c.id);
+    if (error) return uiAlert(cleanErr(error.message));
+    await refresh();
+    uiToast((on ? '대본검토로 옮겼습니다: ' : '대본으로 돌렸습니다: ') + (c.title || '').slice(0, 24), { action: { label: '되돌리기', run: async () => {
+      const { error: e2 } = await sb.from('contents').update(prev).eq('id', c.id); if (e2) return uiAlert(cleanErr(e2.message)); await refresh(); } } });
+  }
+  function fixPanel(p) {
+    if (p.dataset.kjf) return; p.dataset.kjf = '1';
+    const card = p.closest('.card'); const c = card && cards.find(x => x.id === card.dataset.id); if (!c) return;
+    const dae = p.querySelector('[data-mvs="대본"]'); if (!dae) return;
+    const inRv = c.stage === '대본' && c.review_state === '요청';
+    const rv = document.createElement('button'); rv.dataset.mvs = '대본검토'; rv.textContent = '대본검토'; if (inRv) { rv.className = 'on'; dae.classList.remove('on'); }
+    dae.after(rv);
+    rv.onclick = ev => { ev.stopPropagation(); if (!inRv) setReview(c, true); };
+    if (inRv) dae.onclick = ev => { ev.stopPropagation(); setReview(c, false); };
+  }
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('mvpanel')) fixPanel(n); })))
+    .observe(document.body, { childList: true, subtree: true });
   try { if (!document.getElementById('view-board').classList.contains('hide')) renderBoard(); } catch (e) {}
 })();
