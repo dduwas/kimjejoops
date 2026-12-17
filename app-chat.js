@@ -66,9 +66,10 @@ body.kjc-open .scrim .drawer{padding-right:400px;box-sizing:border-box}
   /* ---------- 데이터 ---------- */
   async function loadTarget(type, id) {
     const r = await sb.from('kj_msgs').select('*').eq('target_type', type).eq('target_id', String(id)).eq('deleted', false).order('created_at', { ascending: true }).limit(1000);
-    S.msgs = r.data || [];
-    const ids = S.msgs.map(m => m.id); S.reacts = {};
-    if (ids.length) { const rr = await sb.from('kj_msg_reacts').select('*').in('msg_id', ids); (rr.data || []).forEach(x => (S.reacts[x.msg_id] = S.reacts[x.msg_id] || []).push(x)); }
+    const msgs = r.data || [], ids = msgs.map(m => m.id), rx = {};
+    if (ids.length) { const rr = await sb.from('kj_msg_reacts').select('*').in('msg_id', ids); (rr.data || []).forEach(x => (rx[x.msg_id] = rx[x.msg_id] || []).push(x)); }
+    if (type !== S.type || String(id) !== S.id) return false;   // 그 사이 다른 카드를 열었으면 버린다
+    S.msgs = msgs; S.reacts = rx; return true;
   }
   async function markRead(type, id) {
     if (!meId()) return; const now = new Date().toISOString();
@@ -111,7 +112,7 @@ body.kjc-open .scrim .drawer{padding-right:400px;box-sizing:border-box}
     side.querySelector('[data-x]').onclick = () => side.classList.remove('show-m');
     const fab = document.createElement('button'); fab.className = 'kjc-fab'; fab.textContent = '💬 대화'; fab.onclick = () => side.classList.add('show-m'); document.body.appendChild(fab);
     if (opt.thread || opt.hl) side.classList.add('show-m');
-    await loadTarget(type, id); render(); markRead(type, id);
+    if (await loadTarget(type, id)) render(); markRead(type, id);
   }
   function stageRow() {
     const box = S.side && S.side.querySelector('.kjc-stg'); if (!box) return;
@@ -139,7 +140,9 @@ body.kjc-open .scrim .drawer{padding-right:400px;box-sizing:border-box}
     refreshNow(); if (typeof refresh === 'function') setTimeout(() => { try { refresh(); } catch (e) {} }, 300);
   }
   const uiMsg = m => { if (typeof uiAlert === 'function') uiAlert(m); else console.warn(m); };
-  async function refreshNow() { if (!S.side) return; await loadTarget(S.type, S.id); render(); }
+  let rfT = 0, rfP = null;
+  function refreshNow() { if (!S.side) return Promise.resolve(); clearTimeout(rfT);   // 실시간 알림이 몰려도 한 번만 다시 그린다
+    return rfP = new Promise(res => { rfT = setTimeout(async () => { if (S.side && await loadTarget(S.type, S.id)) render(); res(); }, 150); }); }
 
   function msgHtml(m, inThread) {
     if (m.kind === 'system') return `<div class="kjc-sys">${H(nm(m.author))} · 단계 ${H(m.body)} · ${tm(m.created_at)}</div>`;
