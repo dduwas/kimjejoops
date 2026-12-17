@@ -7,11 +7,16 @@
   if (window.__kjWait) return; window.__kjWait = true;
   // 12-14 03:00 대표: 옛날식 김제조 사이트(주소로 직접 열기) 닫음 — 외부 로그인 필요 없어짐. NPK 웍스 「김제조운영」 안에서만 연다.
   if (!window.KJ_NB && location.hostname !== 'kjtest.local') {
-    try { sb.auth.signOut(); } catch (e) {}
+    try { sb.auth.signOut({ scope: 'local' }); } catch (e) {}   // 12-17 global 이면 웍스 안 김제조 로그인까지 끊긴다
+    // 12-17 대표: 막힘 화면에서 멈추지 말고 웍스 「김제조운영」으로 바로 넘긴다(알림 링크 ?rv=카드, v=화면 유지)
+    const _q = new URLSearchParams(location.search), _h = new URLSearchParams(location.hash.slice(1));
+    const _rv = _q.get('rv') || _h.get('rv'), _v = _q.get('v') || _h.get('v');
+    const _to = 'https://works.npksol.space/#/newbiz' + (_rv ? '?rv=' + encodeURIComponent(_rv) : _v ? '?v=' + encodeURIComponent(_v) : '');
+    if (window.top === window) setTimeout(() => { try { location.replace(_to); } catch (e) {} }, 300);
     const st = document.createElement('style'); st.textContent = 'body>*:not(#kj-closed){display:none!important}#kj-closed{display:flex!important}'; document.head.appendChild(st);
     const d = document.createElement('div'); d.id = 'kj-closed';
     d.style.cssText = 'position:fixed;inset:0;align-items:center;justify-content:center;background:#f6f7f9;font:16px/1.7 -apple-system,"Malgun Gothic",sans-serif;color:#1d2330;padding:24px;text-align:center;z-index:99999';
-    d.innerHTML = '<div><div style="font-size:40px">🔒</div><h2 style="margin:8px 0">김제조 웍스는 이 주소로 열지 않습니다</h2><p style="color:#6a7180;margin:0 0 18px">NPK 웍스에 로그인한 뒤 「🚀 김제조운영」 메뉴에서 이용해 주세요.</p><a href="https://works.npksol.space/#/newbiz" style="display:inline-block;background:#0b2a5b;color:#fff;border-radius:999px;padding:10px 20px;text-decoration:none;font-weight:700">NPK 웍스 김제조운영으로 가기</a></div>';
+    d.innerHTML = '<div><div style="font-size:40px">🔒</div><h2 style="margin:8px 0">김제조 웍스는 이 주소로 열지 않습니다</h2><p style="color:#6a7180;margin:0 0 18px">NPK 웍스에 로그인한 뒤 「🚀 김제조운영」 메뉴에서 이용해 주세요. 잠시 뒤 자동으로 넘어갑니다.</p><a href="' + _to + '" style="display:inline-block;background:#0b2a5b;color:#fff;border-radius:999px;padding:10px 20px;text-decoration:none;font-weight:700">NPK 웍스 김제조운영으로 가기</a></div>';
     (document.body || document.documentElement).appendChild(d);
     return;
   }
