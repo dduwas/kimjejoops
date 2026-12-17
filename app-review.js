@@ -251,6 +251,8 @@
   .field:has(#f-styles),.field:has(#f-next){display:none!important}
   /* 12-16 강민형: 카드 담당자 선택에서 유재현·안유정·김남영 빼기(계정·기존 배정은 그대로) */
   #f-owners label:has(input[value="4fcdb6f6-1d11-4ff8-a765-8342fe5330fc"]),#f-owners label:has(input[value="396c652c-6b65-4d79-8737-2f0b39f2cc56"]),#f-owners label:has(input[value="1968e762-7a66-45fb-ba70-af5429630bf3"]){display:none!important}
+  /* 12-17 대표: 분석 대상 등에서 웰니스박스 라인으로 보내는 버튼 없앰(웰니스박스 종료) */
+  button[data-anline="웰"],button[data-caline="웰"],button[data-wkline="웰"],button[data-enline="웰"],button[data-cdline="웰"],button[data-tdline="웰"]{display:none!important}
   .kjr-row{display:block;width:100%;text-align:left;border:1px solid #e3e7ee;background:#fff;border-radius:8px;padding:8px 10px;margin:5px 0;cursor:pointer;font-size:13px}`;
   document.head.appendChild(css);
 })();
