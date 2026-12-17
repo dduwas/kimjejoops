@@ -29,15 +29,18 @@
     '.kjst-bar{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:12px;color:#8a9099;flex-wrap:wrap}',
     '.kjst-bar button{border:1px solid var(--line,#d0d5db);background:var(--card,#fff);border-radius:8px;padding:4px 10px;font-size:12.5px;cursor:pointer;color:inherit}',
     '.kjst-bar .sp{flex:1}',
+    '.kjst td.selc{background:rgba(47,111,237,.16)!important;box-shadow:inset 0 0 0 1px rgba(47,111,237,.55)}',
+    '.kjst.ranging,.kjst.ranging textarea{user-select:none;caret-color:transparent}',
     '.kjst-hid{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;min-height:0!important;opacity:0!important;pointer-events:none!important}'
   ].join('\n'); document.head.appendChild(s); };
 
   function mount(ta) {
     if (!ta || ta.dataset.kjst) return; ta.dataset.kjst = '1'; css();
-    let rows = parse(ta.value), own = false, last = ta.value, mode = 'table';
+    let rows = parse(ta.value), own = false, last = ta.value, mode = 'table', paintSel = () => {};
+    const toastx = m => { try { poToast(m, 1500); } catch (_) {} };
     const wrap = document.createElement('div');
     wrap.innerHTML = '<div class="kjst"><table><colgroup><col style="width:30px"><col style="width:34%"><col><col style="width:26px"></colgroup><thead><tr><th></th><th>장면 / 효과</th><th>대본</th><th></th></tr></thead><tbody></tbody></table></div>' +
-      '<div class="kjst-bar"><button type="button" data-a="add">＋ 줄 추가</button><span>Enter = 다음 줄 · 빈 줄에서 Backspace = 줄 지우기 · 엑셀 표 붙여넣기 가능</span><span class="sp"></span><span class="cnt"></span><button type="button" data-a="raw">📄 글로 보기</button></div>';
+      '<div class="kjst-bar"><button type="button" data-a="add">＋ 줄 추가</button><span>Enter = 다음 줄 · 빈 줄 Backspace = 줄 지우기 · 끌어서 여러 칸 선택 → Ctrl+C/V/X·Delete (엑셀과 주고받기 가능)</span><span class="sp"></span><span class="cnt"></span><button type="button" data-a="raw">📄 글로 보기</button></div>';
     ta.before(wrap);
     ta.classList.add('kjst-hid');
     const tb = wrap.querySelector('tbody'), cnt = wrap.querySelector('.cnt'), rawB = wrap.querySelector('[data-a=raw]'), box = wrap.querySelector('.kjst'), addB = wrap.querySelector('[data-a=add]');
@@ -49,7 +52,7 @@
     const render = () => {
       tb.innerHTML = rows.map((r, i) => `<tr data-i="${i}"><td class="n">${i + 1}</td><td class="s"><textarea rows="1" data-c="s" placeholder="${i === 0 ? '장면·효과·자막' : ''}">${e(r.s)}</textarea></td><td class="t"><textarea rows="1" data-c="t" placeholder="${i === 0 ? '대본' : ''}">${e(r.t)}</textarea></td><td class="x"><button type="button" class="xb" title="이 줄 지우기">✕</button></td></tr>`).join('');
       tb.querySelectorAll('textarea').forEach(fit); count();
-      requestAnimationFrame(fitAll); setTimeout(fitAll, 250); setTimeout(fitAll, 900);
+      requestAnimationFrame(fitAll); setTimeout(fitAll, 250); setTimeout(fitAll, 900); paintSel();
     };
     const fitAll = () => tb.querySelectorAll('textarea').forEach(fit);
     try { new ResizeObserver(() => fitAll()).observe(box); } catch (_) {}
@@ -81,7 +84,7 @@
       if (ev.key === 'ArrowDown' && ss === se && i < rows.length - 1 && (ss === el.value.length || el.scrollHeight <= 40)) { ev.preventDefault(); focusAt(i + 1, c, Math.min(ss, rows[i + 1][c].length)); return; }
     });
     tb.addEventListener('paste', ev => {
-      const el = ev.target; if (el.tagName !== 'TEXTAREA') return;
+      const el = ev.target; if (el.tagName !== 'TEXTAREA' || ev.defaultPrevented) return;
       const txt = (ev.clipboardData && ev.clipboardData.getData('text/plain')) || '';
       if (!/[\n\t]/.test(txt)) return;
       ev.preventDefault();
@@ -106,6 +109,80 @@
       try { ta.setSelectionRange(off + a, off + b); if (typeof ta.onmouseup === 'function') ta.onmouseup(); } catch (_) {}
     };
     tb.addEventListener('mouseup', mirrorSel); tb.addEventListener('keyup', ev => { if (ev.shiftKey) mirrorSel(ev); });
+    // 12-17 대표: 「엑셀처럼 여러 칸 선택하고 복사 붙여넣기」
+    //  칸을 누른 채 다른 칸까지 끌거나, 한 칸에 있다가 Shift+클릭 → 여러 칸 선택(파란 칠)
+    //  Ctrl+C 복사(엑셀 붙여넣기 형식) · Ctrl+X 잘라내기 · Ctrl+V 선택 칸부터 덮어쓰기(줄 모자라면 추가, 값 하나면 선택 칸 전부) · Delete/Backspace 비우기 · Esc 해제
+    const COLS = ['s', 't'];
+    let sel = null, drag = null, lastCell = null;
+    box.tabIndex = -1; box.style.outline = 'none';
+    const cellPos = el => { const td = el && el.closest && el.closest('td.s,td.t'); if (!td || !tb.contains(td)) return null; return { r: +td.parentNode.dataset.i, c: td.classList.contains('s') ? 0 : 1 }; };
+    const norm = s => ({ r0: Math.min(s.ar, s.br), r1: Math.max(s.ar, s.br), c0: Math.min(s.ac, s.bc), c1: Math.max(s.ac, s.bc) });
+    paintSel = () => {
+      tb.querySelectorAll('td.selc').forEach(td => td.classList.remove('selc'));
+      if (!sel) { box.classList.remove('ranging'); return; }
+      const n = norm(sel); box.classList.add('ranging');
+      for (let r = n.r0; r <= n.r1; r++) for (let c = n.c0; c <= n.c1; c++) { const td = tb.querySelector(`tr[data-i="${r}"] td.${COLS[c]}`); if (td) td.classList.add('selc'); }
+    };
+    const startRange = (a, b) => {
+      sel = { ar: a.r, ac: a.c, br: b.r, bc: b.c };
+      const ae = document.activeElement; if (ae && tb.contains(ae)) { try { ae.setSelectionRange(ae.selectionStart, ae.selectionStart); } catch (_) {} }
+      box.focus({ preventScroll: true }); paintSel();
+    };
+    const clearRange = () => { if (!sel) return; sel = null; paintSel(); };
+    tb.addEventListener('mousedown', ev => {
+      const p = cellPos(ev.target); if (!p || ev.button !== 0) return;
+      if (ev.shiftKey && (sel || lastCell)) { ev.preventDefault(); const a = sel ? { r: sel.ar, c: sel.ac } : lastCell; startRange(a, p); return; }
+      clearRange(); drag = { a: p, on: false };
+    });
+    document.addEventListener('mousemove', ev => {
+      if (!drag || !(ev.buttons & 1)) return;
+      const p = cellPos(document.elementFromPoint(ev.clientX, ev.clientY)); if (!p) return;
+      if (!drag.on && (p.r !== drag.a.r || p.c !== drag.a.c)) { drag.on = true; window.getSelection && window.getSelection().removeAllRanges(); }
+      if (drag.on) { ev.preventDefault(); startRange(drag.a, p); }
+    });
+    document.addEventListener('mouseup', () => { drag = null; });
+    tb.addEventListener('focusin', ev => { const p = cellPos(ev.target); if (p) lastCell = p; if (sel && !drag) clearRange(); });
+    document.addEventListener('mousedown', ev => { if (sel && !box.contains(ev.target)) clearRange(); });
+    const tsv = () => { const n = norm(sel), out = []; for (let r = n.r0; r <= n.r1; r++) { const row = rows[r] || { s: '', t: '' }; const v = []; for (let c = n.c0; c <= n.c1; c++) v.push(row[COLS[c]] || ''); out.push(v.join('\t')); } return out.join('\n'); };
+    const clearCells = () => { const n = norm(sel); for (let r = n.r0; r <= n.r1; r++) for (let c = n.c0; c <= n.c1; c++) if (rows[r]) rows[r][COLS[c]] = ''; render(); push(); };
+    const pasteGrid = txt => {
+      const n = norm(sel); const lines = String(txt).replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
+      if (lines.length === 1 && lines[0].length === 1) {   // 값 하나 → 선택 칸 전부
+        for (let r = n.r0; r <= n.r1; r++) for (let c = n.c0; c <= n.c1; c++) if (rows[r]) rows[r][COLS[c]] = lines[0][0];
+      } else {
+        lines.forEach((parts, k) => {
+          const r = n.r0 + k; while (rows.length <= r) rows.push({ s: '', t: '' });
+          parts.forEach((v, j) => { const c = n.c0 + j; if (c <= 1) rows[r][COLS[c]] = v.replace(/\t/g, ' '); else rows[r].t += (rows[r].t ? ' ' : '') + v; });
+        });
+        sel = { ar: n.r0, ac: n.c0, br: n.r0 + lines.length - 1, bc: Math.min(1, n.c0 + Math.max(...lines.map(l => l.length)) - 1) };
+      }
+      render(); push(); paintSel(); box.focus({ preventScroll: true });
+    };
+    box.addEventListener('copy', ev => { if (!sel) return; ev.preventDefault(); ev.clipboardData.setData('text/plain', tsv()); toastx('복사했습니다'); });
+    box.addEventListener('cut', ev => { if (!sel) return; ev.preventDefault(); ev.clipboardData.setData('text/plain', tsv()); clearCells(); paintSel(); });
+    box.addEventListener('paste', ev => { if (!sel) return; ev.preventDefault(); ev.stopPropagation(); pasteGrid((ev.clipboardData && ev.clipboardData.getData('text/plain')) || ''); }, true);
+    box.addEventListener('keydown', ev => {
+      if (!sel || (document.activeElement !== box)) return;
+      if (ev.key === 'Escape') { clearRange(); return; }
+      if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); clearCells(); paintSel(); return; }
+      if (ev.key === 'Enter' || ev.key === 'F2') { ev.preventDefault(); const n = norm(sel); clearRange(); focusAt(n.r0, COLS[n.c0], 'end'); return; }
+      if (/^Arrow/.test(ev.key)) { ev.preventDefault(); const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[ev.key];
+        const br = Math.max(0, Math.min(rows.length - 1, sel.br + d[0])), bc = Math.max(0, Math.min(1, sel.bc + d[1]));
+        if (ev.shiftKey) { sel.br = br; sel.bc = bc; } else sel = { ar: br, ac: bc, br, bc }; paintSel(); return; }
+      if (ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {   // 바로 입력하면 첫 칸을 새 글로
+        const n = norm(sel); clearRange(); rows[n.r0][COLS[n.c0]] = ''; render(); push(); focusAt(n.r0, COLS[n.c0], 0);
+      }
+    });
+    // 한 칸 편집 중 Shift+↓/↑ 로 칸 밖까지 넓히면 여러 칸 선택
+    tb.addEventListener('keydown', ev => {
+      const el = ev.target; if (el.tagName !== 'TEXTAREA' || !ev.shiftKey || ev.isComposing) return;
+      const p = cellPos(el); if (!p) return;
+      const atEnd = el.selectionEnd === el.value.length, atStart = el.selectionStart === 0;
+      if (ev.key === 'ArrowDown' && atEnd && p.r < rows.length - 1) { ev.preventDefault(); startRange(p, { r: p.r + 1, c: p.c }); }
+      else if (ev.key === 'ArrowUp' && atStart && p.r > 0) { ev.preventDefault(); startRange(p, { r: p.r - 1, c: p.c }); }
+      else if (ev.key === 'ArrowRight' && atEnd && p.c === 0) { ev.preventDefault(); startRange(p, { r: p.r, c: 1 }); }
+      else if (ev.key === 'ArrowLeft' && atStart && p.c === 1) { ev.preventDefault(); startRange(p, { r: p.r, c: 0 }); }
+    }, true);
     addB.onclick = () => { rows.push({ s: '', t: '' }); render(); focusAt(rows.length - 1, 't', 0); };
     rawB.onclick = () => {
       if (mode === 'table') { mode = 'raw'; box.style.display = 'none'; addB.style.display = 'none'; ta.classList.remove('kjst-hid'); rawB.textContent = '▦ 표로 보기'; ta.focus(); }
