@@ -134,5 +134,29 @@
   }
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('mvpanel')) fixPanel(n); })))
     .observe(document.body, { childList: true, subtree: true });
+  // 12-18 02:14 대표: 분석 대상 › 계정 — 「⭐ 추천 계정」 칸은 접어 두고, 계정 탭 옆 버튼으로 연다
+  { const st = document.createElement('style');
+    st.textContent = '.an-rec:not(.kjf-open){display:none!important}#kjf-rec.on{background:#f2c94c;border-color:#e0b43a;color:#1d2330}';
+    document.head.appendChild(st); }
+  let recOpen = false;
+  function recBtn() {
+    const box = document.querySelector('.an-rec');
+    const tabs = document.querySelector('.an-tabs');
+    let b = document.getElementById('kjf-rec');
+    if (!box || !tabs) { if (b) b.remove(); return; }
+    box.classList.toggle('kjf-open', recOpen);
+    const n = (box.querySelector('.an-rec-h span') || {}).textContent || '';
+    if (!b || b.parentNode !== tabs) {
+      if (b) b.remove();
+      b = document.createElement('button'); b.id = 'kjf-rec'; b.className = 'chip';
+      const t = tabs.querySelector('[data-antab="targets"]'); t ? t.after(b) : tabs.appendChild(b);
+      b.onclick = () => { recOpen = !recOpen; recBtn(); if (recOpen) { const x = document.querySelector('.an-rec'); if (x) x.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
+    }
+    const txt = '⭐ 추천 계정 ' + n + (recOpen ? ' ▴' : ' ▾');
+    if (b.textContent !== txt) b.textContent = txt;
+    b.classList.toggle('on', recOpen);
+  }
+  new MutationObserver(() => { clearTimeout(recBtn.t); recBtn.t = setTimeout(recBtn, 30); }).observe(document.body, { childList: true, subtree: true });
+
   try { if (!document.getElementById('view-board').classList.contains('hide')) renderBoard(); } catch (e) {}
 })();
