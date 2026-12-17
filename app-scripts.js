@@ -121,7 +121,7 @@
   /* ---------- 앱이 다시 그릴 때 같이 ---------- */
   const hook = () => {
     if (typeof window.render !== 'function' || window.render.__sr) return typeof window.render === 'function';
-    const o = window.render; window.render = function () { const r = o.apply(this, arguments); try { mountShell(); paint(); } catch (_) {} return r; }; window.render.__sr = 1; return true;
+    const o = window.render; window.render = function () { const r = o.apply(this, arguments); try { mountShell(); paint(); if (pendRv) jump(); } catch (_) {} return r; }; window.render.__sr = 1; return true;
   };
   /* ---------- 알림 링크: ?rv=<id> 또는 바깥 웍스가 보낸 {kjnb:'rv'} ---------- */
   try { const p = new URLSearchParams(location.search); pendRv = p.get('rv') || new URLSearchParams(location.hash.slice(1)).get('rv'); } catch (_) {}
