@@ -49,7 +49,10 @@
     const render = () => {
       tb.innerHTML = rows.map((r, i) => `<tr data-i="${i}"><td class="n">${i + 1}</td><td class="s"><textarea rows="1" data-c="s" placeholder="${i === 0 ? '장면·효과·자막' : ''}">${e(r.s)}</textarea></td><td class="t"><textarea rows="1" data-c="t" placeholder="${i === 0 ? '대본' : ''}">${e(r.t)}</textarea></td><td class="x"><button type="button" class="xb" title="이 줄 지우기">✕</button></td></tr>`).join('');
       tb.querySelectorAll('textarea').forEach(fit); count();
+      requestAnimationFrame(fitAll); setTimeout(fitAll, 250); setTimeout(fitAll, 900);
     };
+    const fitAll = () => tb.querySelectorAll('textarea').forEach(fit);
+    try { new ResizeObserver(() => fitAll()).observe(box); } catch (_) {}
     const idxOf = el => +el.closest('tr').dataset.i;
     tb.addEventListener('input', ev => {
       const el = ev.target; if (el.tagName !== 'TEXTAREA') return;
