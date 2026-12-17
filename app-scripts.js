@@ -89,7 +89,7 @@
       const late = tab === 'wait' && c.review_at && Date.now() - new Date(c.review_at) > 864e5;
       return `<tr data-id="${c.id}">
         <td><span class="kjr-tag code">${e(c.code || '')}</span></td>
-        <td class="sr-ti"><a href="#" data-o="${c.id}">${e(c.title || '(제목 없음)')}</a></td>
+        <td class="sr-ti"><span class="sr-link" role="button" tabindex="0" data-o="${c.id}">${e(c.title || '(제목 없음)')}</span></td>
         <td>${e((c.owner_ids || []).map(nm).filter(Boolean).join(', '))}</td>
         <td>${e(nm(c.review_by) || '')}</td>
         <td>${when(c.review_at)}</td>
@@ -99,7 +99,9 @@
           : `<button class="btn sm ghost" data-o="${c.id}">대본 열기</button>`}</td></tr>`; }).join('')}</tbody></table>`
       : `<div class="u-muted" style="padding:24px 4px">${tab === 'wait' ? '검수를 기다리는 대본이 없습니다.' : tab === 'back' ? '수정요청된 대본이 없습니다.' : '승인된 대본이 없습니다.'}</div>`;
     const L = document.getElementById('sr-list');
-    L.querySelectorAll('[data-o]').forEach(a => a.onclick = ev => { ev.preventDefault(); open(a.dataset.o); });
+    // 12-17 <a href> 는 app-card.js 가 새 탭(김제조 주소)으로 열어 버려서 쓰지 않는다. 줄 어디를 눌러도 그 대본이 열림
+    L.querySelectorAll('[data-o]').forEach(a => a.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); open(a.dataset.o); });
+    L.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = ev => { if (ev.target.closest('button,[data-o]')) return; open(tr.dataset.id); });
     L.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => decide(b.dataset.ok, true));
     L.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => decide(b.dataset.bk, false));
   }
@@ -149,7 +151,7 @@
   .sr-tb th{text-align:left;font-weight:600;color:#6b7a90;font-size:12px;padding:6px 8px;border-bottom:1px solid #e3e7ee;white-space:nowrap}
   .sr-tb td{padding:8px;border-bottom:1px solid #f0f2f6;vertical-align:middle}
   .sr-tb tr:hover td{background:#fafbfd}
-  .sr-ti a{color:inherit;text-decoration:none;font-weight:600}.sr-ti a:hover{text-decoration:underline}
+  .sr-tb tbody tr{cursor:pointer}.sr-link{font-weight:600;cursor:pointer}.sr-link:hover{text-decoration:underline}
   .sr-act{white-space:nowrap;text-align:right}.sr-act .btn{margin-left:4px}
   .sr-late{color:#c0392b;font-weight:700}
   .sr-n{margin-left:3px;color:#e8590c}
