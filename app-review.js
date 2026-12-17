@@ -126,7 +126,7 @@
       Object.assign(c, patch, { reviewer_id: box.querySelector('#kjr-rv').value, review_at: new Date().toISOString() });
       toast(msg); paint(box, ta); try { refresh(); } catch (_) {}
     };
-    const ask = box.querySelector('#kjr-ask'); if (ask) ask.onclick = () => setRv({ review_state: '요청' }, `${who(box.querySelector('#kjr-rv').value)}님 검수함에 넣었습니다.`);
+    const ask = box.querySelector('#kjr-ask'); if (ask) ask.onclick = () => setRv({ review_state: '요청' }, `대본 검토함에 넣고 검수자에게 앱 알림을 보냈습니다.`);
     const ps = box.querySelector('#kjr-pass'); if (ps) ps.onclick = () => setRv({ review_state: '통과', stage: '촬영' }, '검수 통과 — 촬영 단계로 옮겼습니다.');
     const ud = box.querySelector('#kjr-undo'); if (ud) ud.onclick = () => setRv(Object.assign({ review_state: null }, (st === '통과' && c.stage === '촬영') ? { stage: '대본' } : {}), st === '통과' && c.stage === '촬영' ? '검토 중으로 되돌렸습니다 — 카드도 대본 단계로 돌아갔습니다.' : '검토 중으로 되돌렸습니다.');
     const bk = box.querySelector('#kjr-back'); if (bk) bk.onclick = () => setRv({ review_state: '다시' }, '고쳐서 다시 — 작성자에게 돌려보냈습니다. 코멘트로 이유를 남겨 주세요.');
@@ -203,7 +203,7 @@
     const anchor = document.getElementById('sc-menu-btn'); if (!anchor || document.getElementById('kjr-inbox')) return !!anchor;
     const wrap = anchor.closest('.menuwrap') || anchor;
     wrap.insertAdjacentHTML('beforebegin', '<button class="chip" id="kjr-inbox">🔎 검수함</button>');
-    document.getElementById('kjr-inbox').onclick = inbox;
+    document.getElementById('kjr-inbox').onclick = () => { const nb = document.querySelector('header nav button[data-view="scripts"]'); if (nb) nb.click(); else inbox(); };   // 12-17 「📝 대본 검토함」 메뉴로
     anchor.textContent = '📝 대본·Word ▾';
     const pk = document.getElementById('btn-sc-pick'); if (pk) pk.textContent = '카드 골라 Word로 합치기';
     const go = document.getElementById('sc-bar-go');   // 고른 순서대로 묶기
