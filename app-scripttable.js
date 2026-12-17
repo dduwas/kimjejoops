@@ -8,6 +8,7 @@
   if (window.__kjSTable) return; window.__kjSTable = 1;
   const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const parse = v => { const L = String(v || '').replace(/\r/g, '').split('\n'); const r = L.map(l => { const i = l.indexOf('\t'); return i >= 0 ? { s: l.slice(0, i), t: l.slice(i + 1).replace(/\t/g, ' ') } : { s: '', t: l }; }); return r.length ? r : [{ s: '', t: '' }]; };
+  const joinT = (a, b) => !a ? b : !b ? a : (/\s$/.test(a) || /^\s/.test(b) ? a + b : a + ' ' + b);
   const lineOf = r => (r.s ? r.s.replace(/\t/g, ' ') + '\t' : '') + r.t;
   const ser = rows => { const a = rows.slice(); while (a.length > 1 && !a[a.length - 1].s && !a[a.length - 1].t) a.pop(); if (a.length === 1 && !a[0].s && !a[0].t) return ''; return a.map(lineOf).join('\n'); };
 
@@ -40,7 +41,7 @@
     const toastx = m => { try { poToast(m, 1500); } catch (_) {} };
     const wrap = document.createElement('div');
     wrap.innerHTML = '<div class="kjst"><table><colgroup><col style="width:30px"><col style="width:34%"><col><col style="width:26px"></colgroup><thead><tr><th></th><th>장면 / 효과</th><th>대본</th><th></th></tr></thead><tbody></tbody></table></div>' +
-      '<div class="kjst-bar"><button type="button" data-a="add">＋ 줄 추가</button><span>Enter = 다음 줄 · 빈 줄 Backspace = 줄 지우기 · 끌어서 여러 칸 선택 → Ctrl+C/V/X·Delete (엑셀과 주고받기 가능)</span><span class="sp"></span><span class="cnt"></span><button type="button" data-a="raw">📄 글로 보기</button></div>';
+      '<div class="kjst-bar"><button type="button" data-a="add">＋ 줄 추가</button><span>Enter = 다음 줄 · 칸 끝에서 Delete = 아래 줄 끌어올리기 · 빈 줄 Backspace = 줄 지우기 · 끌어서 여러 칸 선택 → Ctrl+C/V/X·Delete (엑셀과 주고받기 가능)</span><span class="sp"></span><span class="cnt"></span><button type="button" data-a="raw">📄 글로 보기</button></div>';
     ta.before(wrap);
     ta.classList.add('kjst-hid');
     const tb = wrap.querySelector('tbody'), cnt = wrap.querySelector('.cnt'), rawB = wrap.querySelector('[data-a=raw]'), box = wrap.querySelector('.kjst'), addB = wrap.querySelector('[data-a=add]');
@@ -76,7 +77,18 @@
       if (ev.key === 'Backspace' && ss === 0 && se === 0) {
         const r = rows[i], o = c === 's' ? 't' : 's';
         if (!r.s && !r.t && rows.length > 1) { ev.preventDefault(); rows.splice(i, 1); render(); push(); focusAt(Math.max(0, i - 1), c, 'end'); return; }
-        if (i > 0 && !r[o]) { ev.preventDefault(); const pl = rows[i - 1][c].length; rows[i - 1][c] += r[c]; rows.splice(i, 1); render(); push(); focusAt(i - 1, c, pl); return; }
+        if (i > 0 && !r[o]) { ev.preventDefault(); const pl = rows[i - 1][c].length; rows[i - 1][c] = joinT(rows[i - 1][c], r[c]); rows.splice(i, 1); render(); push(); focusAt(i - 1, c, pl); return; }
+      }
+      if (ev.key === 'Delete' && ss === se && ss === el.value.length && i < rows.length - 1) {
+        // 12-17 대표: 칸 끝에서 Delete → 아래 줄 글이 위로 올라온다
+        ev.preventDefault();
+        const r = rows[i], nx = rows[i + 1], o = c === 's' ? 't' : 's';
+        if (!r.s && !r.t) { rows.splice(i, 1); render(); push(); focusAt(i, c, 0); return; }
+        const pl = r[c].length;
+        r[c] = joinT(r[c], nx[c]); nx[c] = '';
+        if (!nx.s && !nx.t) rows.splice(i + 1, 1);
+        else if (!nx[c] && !r[o] && nx[o]) { r[o] = nx[o]; rows.splice(i + 1, 1); }
+        render(); push(); focusAt(i, c, pl); return;
       }
       if (ev.key === 'ArrowUp' && ss === se && el.value.lastIndexOf('\n', ss - 1) < 0 && i > 0) {
         const up = cell(i - 1, c); if (up && (ss === 0 || el.scrollHeight <= 40)) { ev.preventDefault(); focusAt(i - 1, c, Math.min(ss, up.value.length)); return; }
