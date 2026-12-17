@@ -287,7 +287,9 @@ async function loadCands(){
 function cdBadge(){ const b = document.getElementById('cd-badge'); if (!b) return; const n = CANDS.filter(c => c.status === 'new').length; b.textContent = n; b.classList.toggle('hide', !n); }
 const cdDate = s => { if (!s) return ''; const d = new Date(s); return (d.getMonth() + 1) + '/' + d.getDate(); };
 /* 12-07 대표: 후보 카드에 '얼마나 터졌나' — kj_cand_stats.py(공식 API, @kjs_ref)가 채운 조회·좋아요·댓글·그 계정 평소(중앙값) 대비 배수 */
-let cdSort = (() => { try { return localStorage.getItem('kj_cdsort') || 'new'; } catch (e) { return 'new'; } })();
+/* 12-18 대표: 김제조 연관성 중심 — kj_fit.py(로컬 AI)가 매긴 fit(0~100)·한 줄 이유·촬영 난이도(참고만, 순위 미반영) */
+const kjFit = c => c.fit == null ? '' : `<div style="margin-top:5px;font-size:12.5px;line-height:1.45"><b style="color:${c.fit >= 80 ? '#2b8a3e' : c.fit >= 50 ? '#1864ab' : '#868e96'}">🎯 김제조 연관 ${c.fit}점</b>${c.ease ? ' <span style="color:#868e96">· 촬영 ' + esc(c.ease) + '</span>' : ''}${c.fit_why ? '<div style="color:#495057">' + esc(c.fit_why) + '</div>' : ''}</div>`;
+let cdSort = (() => { try { return localStorage.getItem('kj_cdsort') || 'fit'; } catch (e) { return 'fit'; } })();
 const cdX = c => Math.max(+c.views_x || 0, +c.eng_x || 0);
 /* 12-07 대표: 국가별로 따로 보기 — 후보에 국가 칸이 없어 링크·글자로 판정(더우인·샤오홍슈=중국, 한글=한국, 가나=일본, 한자=중국, 영문=영어권) */
 let cdCc = (() => { try { return localStorage.getItem('kj_cdcc') || ''; } catch (e) { return ''; } })();
@@ -326,7 +328,7 @@ function cdCard(c){
   const khb = `<div class="cd-act" style="margin-top:4px"><button class="chip sm" data-cdkh title="운영노하우 게시판에 쌓기(생산 라인과 별개)">📚 운영노하우로</button></div>`;
   return `<div class="cd-card" data-cdid="${c.id}">
     ${kjReferenceMarkup(c.url, t, c.thumb, c.video)}
-    <div class="cd-b">${cdStats(c)}<div class="cd-acc"><span class="cd-cc1">${esc(cdCountry(c))}</span> ${esc(c.account || '인스타그램')}</div>
+    <div class="cd-b">${cdStats(c)}${kjFit(c)}<div class="cd-acc"><span class="cd-cc1">${esc(cdCountry(c))}</span> ${esc(c.account || '인스타그램')}</div>
       <div class="cd-ti">${esc(t)}</div>
       ${c.caption ? `<div class="cd-cap">${esc(c.caption.slice(0, 220))}</div>` : ''}
       ${c.note ? `<div class="cd-note">💬 ${esc(c.note)}</div>` : ''}
@@ -362,7 +364,7 @@ async function renderCands(){
   }
   const rh = document.getElementById('cd-room-h'); if (rh) rh.textContent = cdRoomRow(cdRoom)[2] + '에 공유된 레퍼런스입니다.';
   const chips = document.getElementById('cd-chips');
-  chips.innerHTML = [['new', '새 후보'], ['moved', '넘김'], ['dropped', '드랍']].map(([k, l]) => `<button class="chip ${k === cdTab ? 'on' : ''}" data-cdtab="${k}">${l} ${cnt(k)}</button>`).join('') + '<button class="chip" id="cd-reload" title="새로 불러오기">↻</button>' + `<span class="cd-sort">${[['new', '최신순'], ['hot', '🔥 터진 순']].map(([k, l]) => `<button class="chip sm ${cdSort === k ? 'on' : ''}" data-cdsort="${k}">${l}</button>`).join('')}</span>`;
+  chips.innerHTML = [['new', '새 후보'], ['moved', '넘김'], ['dropped', '드랍']].map(([k, l]) => `<button class="chip ${k === cdTab ? 'on' : ''}" data-cdtab="${k}">${l} ${cnt(k)}</button>`).join('') + '<button class="chip" id="cd-reload" title="새로 불러오기">↻</button>' + `<span class="cd-sort">${[['fit', '🎯 김제조 연관순'], ['hot', '🔥 터진 순'], ['new', '최신순']].map(([k, l]) => `<button class="chip sm ${cdSort === k ? 'on' : ''}" data-cdsort="${k}">${l}</button>`).join('')}</span>`;
   chips.querySelectorAll('[data-cdtab]').forEach(b => b.onclick = () => { cdTab = b.dataset.cdtab; renderCands(); });
   chips.querySelector('#cd-reload').onclick = async () => { cdLoaded = false; await renderCands(); };
   chips.querySelectorAll('[data-cdsort]').forEach(b => b.onclick = () => { cdSort = b.dataset.cdsort; try { localStorage.setItem('kj_cdsort', cdSort); } catch (e) {} renderCands(); });
@@ -371,7 +373,8 @@ async function renderCands(){
   chips.insertAdjacentHTML('beforeend', `<span class="cd-sort cd-cc">${[['', '모든 국가 ' + tabAll.length], ...CD_CC.filter(([k]) => ccN(k) || k === cdCc).map(([k, l]) => [k, l + ' ' + ccN(k)])].map(([k, l]) => `<button class="chip sm ${cdCc === k ? 'on' : ''}" data-cdcc="${k}">${l}</button>`).join('')}</span>`);
   chips.querySelectorAll('[data-cdcc]').forEach(b => b.onclick = () => { cdCc = b.dataset.cdcc; try { localStorage.setItem('kj_cdcc', cdCc); } catch (e) {} renderCands(); });
   const list = tabAll.filter(c => !cdCc || cdCountry(c) === cdCc);
-  if (cdSort === 'hot') list.sort((a, b) => cdX(b) - cdX(a) || (b.views || 0) - (a.views || 0));
+  if (cdSort === 'fit') list.sort((a, b) => (b.fit_score == null ? -1 : +b.fit_score) - (a.fit_score == null ? -1 : +a.fit_score) || cdX(b) - cdX(a));
+  else if (cdSort === 'hot') list.sort((a, b) => cdX(b) - cdX(a) || (b.views || 0) - (a.views || 0));
   const box = document.getElementById('cd-list');
   box.innerHTML = list.length ? `<div class="cd-grid">${list.map(cdCard).join('')}</div>` : `<p class="lede" style="margin-top:14px">${cdTab === 'new' ? '새 후보가 없습니다. ' + cdRoomRow(cdRoom)[2] + '에 릴스를 공유하면 20분 안에 여기 들어옵니다.' : '없습니다.'}</p>`;
   const get = el => CANDS.find(c => c.id === el.closest('[data-cdid]').dataset.cdid);
@@ -939,12 +942,12 @@ async function renderAnWeek(ab, body, T){
   const card = p => { const tg = T.get(p.handle) || {}, st = stOf(p), x = +p.eng_x || 0;
     return `<div class="an-card" data-wkid="${esc(String(p.tpost_id))}">
       <div class="an-perf" style="margin:0 0 6px;padding:8px 10px;border-radius:10px;background:${x >= 10 ? '#fff4e6' : '#fff9db'}"><b style="font-size:17px;color:#d9480f">${p.rank}위 · 평소의 ${esc(String(x))}배</b>
-        <div style="font-size:12px;color:#495057;margin-top:2px">♥ ${opsN(p.likes)} · 💬 ${opsN(p.comments)} · 이 계정 평소 ${opsN(Math.round(+p.eng_med || 0))}</div></div>
+        <div style="font-size:12px;color:#495057;margin-top:2px">♥ ${opsN(p.likes)} · 💬 ${opsN(p.comments)} · 이 계정 평소 ${opsN(Math.round(+p.eng_med || 0))}</div>${kjFit(p)}</div>
       ${kjReferenceMarkup(p.permalink, '@' + p.handle, p.thumb, p.video)}
       <div class="an-b"><div class="an-acc">@${esc(p.handle)}${p.followers ? ' · ' + opsN(p.followers) : ''}${p.posted_at ? ' · ' + md(p.posted_at) : ''}${p.market ? ' · ' + esc(p.market) : ''}</div>
         <div class="an-cap">${esc((p.caption || '').slice(0, 110))}</div>
         <div class="an-act">${st === 'line' ? '<span class="an-st">✅ 생산 라인</span>' : st === 'mass' ? '<span class="an-st">🏭 양산 중</span>' : st === 'dropped' ? '<span class="an-st">드랍함</span>' : `<button class="chip sm" data-wkline="솔">→솔루션즈</button><button class="chip sm" data-wkline="웰">→웰니스</button><button class="chip sm" data-wkline="기타">→롱폼</button><button class="chip sm" data-wkline="미">→미국</button><button class="chip sm cd-del" data-wkdrop>드랍</button>`}</div></div></div>`; };
-  ab.innerHTML = `<p class="lede" style="margin:6px 0 10px">${wk ? esc(wk.slice(5).replace('-', '/')) + ' 주' : ''} · 등록한 계정의 최근 2주 영상 중 <b>좋아요+댓글이 그 계정 평소보다 크게 뛴 30편</b>(계정당 1편)입니다. 조회수가 아니라 반응으로 골랐습니다. 매주 월요일 아침에 바뀝니다.</p>
+  ab.innerHTML = `<p class="lede" style="margin:6px 0 10px">${wk ? esc(wk.slice(5).replace('-', '/')) + ' 주' : ''} · 등록한 계정의 최근 2주 영상 중 좋아요+댓글이 그 계정 평소보다 크게 뛴 영상 중 <b>김제조가 가져올 만한 30편</b>(계정당 1편)입니다. 순위 = 🎯 김제조 연관성 65% + 터진 정도 35%(촬영 난이도는 참고 표시만). 매주 월요일 아침에 바뀝니다.</p>
     <div class="an-grid">${list.map(card).join('') || '<p class="lede">아직 없습니다. 월요일 아침에 만들어집니다.</p>'}</div>`;
   const P = b => list.find(x => String(x.tpost_id) === b.closest('[data-wkid]').dataset.wkid);
   const setSt = async (p, patch) => { const { data, error } = await sb.from('kj_tposts').update({ ...patch, decided_at: new Date().toISOString() }).eq('id', p.tpost_id).select('id'); if (error || !data?.length) { uiAlert(error ? cleanErr(error.message) : '저장 안 됨'); return false; } const lp = live.get(String(p.tpost_id)); if (lp) Object.assign(lp, patch); p._st = patch.status; return true; };
