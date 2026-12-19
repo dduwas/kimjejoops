@@ -303,9 +303,6 @@ function renderOpsComments(body){
     { k:'youtube', label:'유튜브 @kimjejopharma', on:true },
     { k:'instagram', label:'인스타 댓글 @kimjejo_pharma', on:true },
     { k:'instagram_dm', label:'인스타 DM', on:true, warn:'DM은 상대가 마지막 메시지를 보낸 뒤 24시간 안에만 답장할 수 있습니다(인스타 규칙).' },
-    { k:'threads', label:'쓰레드 @kimjejo_pharma', on:true },
-    { k:'instagram_global', label:'인스타 댓글 @jejo.kpharmacist', on:true },
-    { k:'instagram_global_dm', label:'인스타 DM @jejo.kpharmacist', on:true, warn:'DM은 상대가 마지막 메시지를 보낸 뒤 24시간 안에만 답장할 수 있습니다(인스타 규칙).' },
     { k:'xiaohongshu', label:'샤오홍수', on:true, warn:'AI 컴퓨터 전용 크롬이 2시간마다(08:20~22:20) 댓글을 모으고 보내기 누른 답장을 올립니다. 로그인은 20분마다 유지·점검하고, 풀리면 웍스 카드로 알려 드립니다. 김제조 계정은 다른 곳에서 샤오홍슈 웹 로그인 금지(웹 로그인은 한 곳만 유지). 답장은 중국어 기본.' },
     { k:'douyin', label:'더우인', on:true, warn:'하루 1회 AI 컴퓨터가 더우인 창작자센터에서 댓글을 모으고, 보내기 누른 답장을 올립니다. 답장은 중국어 기본.' },
     { k:'tiktok', label:'틱톡 @jejo.k.pharmacist', on:true, warn:'시험 운영 중(12-19~). 댓글은 공개 데이터로 모으고(계정 활동 없음), 보내기 누른 답장은 미국 컴퓨터가 한 건씩 천천히 직접 올립니다. 올린 뒤 공개 화면에서 보이는지 다시 확인하고, 안 보이면 경고로 표시합니다. 답장은 영어 기본, 링크·효능 단정 금지.' }
@@ -313,9 +310,10 @@ function renderOpsComments(body){
   const ST = { todo:['new','drafted'], sending:['sending'], replied:['replied'], skip:['skip','hidden'], all:null };
   const STL = { todo:'답장 필요', sending:'보내는 중', replied:'답장 완료', skip:'건너뜀', all:'전체' };
   const accOf = c => c.kind === 'dm' ? c.platform + '_dm' : c.platform;
-  const inAcc = c => opsCmAcc === 'all' || accOf(c) === opsCmAcc;
+  const ACCK = ACC.map(a => a.k);   // 12-20 대표: 쓰레드·@jejo.kpharmacist 댓글·DM 탭 삭제 — 전체에서도 뺀다
+  const inAcc = c => opsCmAcc === 'all' ? ACCK.includes(accOf(c)) : accOf(c) === opsCmAcc;
   const list = cm.filter(inAcc).filter(c => !ST[opsCmSt] || ST[opsCmSt].includes(c.status));
-  const cnt = (k, st) => cm.filter(c => (k === 'all' || accOf(c) === k) && (!ST[st] || ST[st].includes(c.status))).length;
+  const cnt = (k, st) => cm.filter(c => (k === 'all' ? ACCK.includes(accOf(c)) : accOf(c) === k) && (!ST[st] || ST[st].includes(c.status))).length;
   const curAcc = ACC.find(a => a.k === opsCmAcc) || ACC[0];
   body.innerHTML = `<p class="lede">계정별 댓글·DM을 모으고(유튜브·글로벌 5분, 메인 인스타 1시간마다) AI가 추천 답장을 붙입니다. <b>이대로 보내기</b>를 누르거나, 아래 칸에 직접 써서 <b>확인</b>을 누르면 그 댓글에 답글이 달립니다(1분 안에 AI 컴퓨터가 보냄).</p>
     <div class="toolbar" style="padding:0 0 8px">${ACC.map(a => `<button class="chip ${opsCmAcc === a.k ? 'on' : ''}" data-cmacc="${a.k}">${esc(a.label)} <b>${a.k === 'all' || a.on ? cnt(a.k, 'todo') : '-'}</b></button>`).join('')}</div>
