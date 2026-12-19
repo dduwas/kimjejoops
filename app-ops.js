@@ -89,7 +89,7 @@ try { opsUp = localStorage.getItem('kj_opsup') || 'threads'; } catch (e) {}
 try { opsTab = (['upload','sns','mass','video'].includes(localStorage.getItem('kj_opstab')) ? 'comments' : (localStorage.getItem('kj_opstab') || 'comments')); } catch (e) {}   // 12-11 SNS 성과→성과·정리, 대본 양산·업로드 내림
 if (opsTab === 'video') opsTab = 'comments';   // v67: 🎬 AI 영상편집 탭 내림
 const opsN = n => (n == null ? '-' : Number(n).toLocaleString('ko-KR'));
-const PF_KO = { youtube:'유튜브', instagram:'인스타', instagram_global:'인스타 @jejo.kpharmacist', xiaohongshu:'샤오홍슈', douyin:'더우인', threads:'쓰레드', _summary:'요약' };
+const PF_KO = { youtube:'유튜브', instagram:'인스타', instagram_global:'인스타 @jejo.kpharmacist', xiaohongshu:'샤오홍슈', douyin:'더우인', tiktok:'틱톡', threads:'쓰레드', _summary:'요약' };
 // Account history is read only in the browser; collection is handled by a DB trigger.
 let opsTrendAccount = 'all', opsTrendDays = '30';
 const trendKey = a => JSON.stringify([a.platform, a.handle || '']);
@@ -307,7 +307,8 @@ function renderOpsComments(body){
     { k:'instagram_global', label:'인스타 댓글 @jejo.kpharmacist', on:true },
     { k:'instagram_global_dm', label:'인스타 DM @jejo.kpharmacist', on:true, warn:'DM은 상대가 마지막 메시지를 보낸 뒤 24시간 안에만 답장할 수 있습니다(인스타 규칙).' },
     { k:'xiaohongshu', label:'샤오홍수', on:true, warn:'AI 컴퓨터 전용 크롬이 2시간마다(08:20~22:20) 댓글을 모으고 보내기 누른 답장을 올립니다. 로그인은 20분마다 유지·점검하고, 풀리면 웍스 카드로 알려 드립니다. 김제조 계정은 다른 곳에서 샤오홍슈 웹 로그인 금지(웹 로그인은 한 곳만 유지). 답장은 중국어 기본.' },
-    { k:'douyin', label:'더우인', on:true, warn:'하루 1회 AI 컴퓨터가 더우인 창작자센터에서 댓글을 모으고, 보내기 누른 답장을 올립니다. 답장은 중국어 기본.' }
+    { k:'douyin', label:'더우인', on:true, warn:'하루 1회 AI 컴퓨터가 더우인 창작자센터에서 댓글을 모으고, 보내기 누른 답장을 올립니다. 답장은 중국어 기본.' },
+    { k:'tiktok', label:'틱톡 @jejo.k.pharmacist', on:true, warn:'시험 운영 중(12-19~). 댓글은 공개 데이터로 모으고(계정 활동 없음), 보내기 누른 답장은 미국 컴퓨터가 한 건씩 천천히 직접 올립니다. 올린 뒤 공개 화면에서 보이는지 다시 확인하고, 안 보이면 경고로 표시합니다. 답장은 영어 기본, 링크·효능 단정 금지.' }
   ];
   const ST = { todo:['new','drafted'], sending:['sending'], replied:['replied'], skip:['skip','hidden'], all:null };
   const STL = { todo:'답장 필요', sending:'보내는 중', replied:'답장 완료', skip:'건너뜀', all:'전체' };
